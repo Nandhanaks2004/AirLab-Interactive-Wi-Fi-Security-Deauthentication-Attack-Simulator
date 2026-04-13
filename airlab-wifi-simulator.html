@@ -1,0 +1,2434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AirLab — Wi-Fi Security Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;600;700;900&family=Barlow+Condensed:wght@700;900&display=swap');
+
+:root {
+  --bg: #05080f;
+  --bg2: #080d17;
+  --surface: #0c1220;
+  --surface2: #101828;
+  --border: #1a2740;
+  --border2: #223050;
+  --green: #00ff88;
+  --green-d: #003322;
+  --cyan: #00d4ff;
+  --cyan-d: #003344;
+  --blue: #3b82f6;
+  --blue-d: #1e3a5f;
+  --yellow: #fbbf24;
+  --yellow-d: #4a3700;
+  --red: #ff4757;
+  --red-d: #3d0010;
+  --orange: #ff7f3f;
+  --orange-d: #3d1a00;
+  --purple: #a855f7;
+  --purple-d: #2d1050;
+  --white: #e8f4ff;
+  --dim: #4a6080;
+  --mono: 'Share Tech Mono', monospace;
+  --sans: 'Barlow', sans-serif;
+  --cond: 'Barlow Condensed', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body, #root { height: 100%; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--white);
+  overflow: hidden;
+}
+
+/* SCANLINE OVERLAY */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.05) 2px, rgba(0,0,0,0.05) 4px);
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* LAYOUT */
+.app-layout {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* SIDEBAR */
+.sidebar {
+  width: 220px;
+  min-width: 220px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sidebar-logo {
+  padding: 20px 16px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.logo-text {
+  font-family: var(--cond);
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: var(--cyan);
+  text-shadow: 0 0 20px rgba(0,212,255,0.5);
+}
+
+.logo-sub {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--dim);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* PROGRESS */
+.sidebar-progress {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.prog-label {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--dim);
+  margin-bottom: 6px;
+}
+
+.prog-track {
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--green), var(--cyan));
+  border-radius: 2px;
+  transition: width 0.6s ease;
+  box-shadow: 0 0 8px rgba(0,255,136,0.4);
+}
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.score-val { color: var(--green); font-size: 13px; }
+
+/* NAV */
+.nav-list {
+  list-style: none;
+  padding: 6px 0;
+  flex: 1;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--dim);
+  border-left: 2px solid transparent;
+  transition: all 0.2s;
+  line-height: 1.3;
+}
+
+.nav-item:hover { color: var(--white); background: rgba(255,255,255,0.03); }
+.nav-item.active { color: var(--cyan); border-left-color: var(--cyan); background: rgba(0,212,255,0.05); }
+.nav-item.done { color: var(--green); border-left-color: rgba(0,255,136,0.3); }
+.nav-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.nav-num { font-size: 9px; color: var(--dim); min-width: 14px; }
+
+/* MAIN */
+.main-content {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* MODULE */
+.module {
+  padding: 36px 44px;
+  max-width: 880px;
+  animation: modIn 0.35s ease;
+  min-height: 100%;
+}
+
+@keyframes modIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* HEADER */
+.mod-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mod-tag::before {
+  content: '';
+  width: 20px;
+  height: 1px;
+  background: var(--dim);
+}
+
+.mod-title {
+  font-family: var(--cond);
+  font-size: 38px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.mod-desc {
+  font-size: 14px;
+  color: rgba(232,244,255,0.6);
+  max-width: 580px;
+  line-height: 1.7;
+  margin-bottom: 28px;
+}
+
+/* CARDS */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+.card-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* GRID */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+/* BUTTONS */
+.btn {
+  padding: 9px 18px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  transition: all 0.2s;
+}
+
+.btn-cyan { background: var(--cyan); color: #000; }
+.btn-cyan:hover { background: #33ddff; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(0,212,255,0.4); }
+.btn-green { background: var(--green); color: #000; }
+.btn-green:hover { background: #33ffaa; transform: translateY(-1px); }
+.btn-red { background: var(--red); color: white; }
+.btn-red:hover { background: #ff6070; }
+.btn-outline { background: transparent; border: 1px solid var(--border2); color: var(--dim); }
+.btn-outline:hover { border-color: var(--cyan); color: var(--cyan); }
+.btn-orange { background: var(--orange); color: #000; }
+
+/* INFO BOXES */
+.infobox {
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 10px 0;
+  border: 1px solid;
+  display: none;
+}
+.infobox.show { display: block; }
+.ib-green { border-color: var(--green-d); background: rgba(0,255,136,0.06); color: var(--white); }
+.ib-cyan { border-color: var(--cyan-d); background: rgba(0,212,255,0.06); color: var(--white); }
+.ib-red { border-color: var(--red-d); background: rgba(255,71,87,0.08); color: var(--white); }
+.ib-yellow { border-color: var(--yellow-d); background: rgba(251,191,36,0.08); color: var(--white); }
+.ib-orange { border-color: var(--orange-d); background: rgba(255,127,63,0.08); color: var(--white); }
+
+/* QUIZ */
+.quiz-wrap { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-top: 18px; }
+.quiz-q { font-size: 14px; font-weight: 600; margin-bottom: 12px; line-height: 1.5; }
+.quiz-opts { display: flex; flex-direction: column; gap: 7px; }
+.quiz-opt {
+  padding: 9px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  color: var(--dim);
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 11px;
+  transition: all 0.2s;
+  text-align: left;
+}
+.quiz-opt:hover:not(.locked) { border-color: var(--cyan); color: var(--cyan); }
+.quiz-opt.correct { border-color: var(--green); background: rgba(0,255,136,0.08); color: var(--green); }
+.quiz-opt.wrong { border-color: var(--red); background: rgba(255,71,87,0.08); color: var(--red); }
+.quiz-opt.locked { cursor: default; pointer-events: none; }
+.quiz-fb { margin-top: 10px; padding: 10px 14px; border-radius: 6px; font-family: var(--mono); font-size: 11px; display: none; }
+.quiz-fb.show { display: block; }
+.quiz-fb.ok { background: rgba(0,255,136,0.08); border: 1px solid rgba(0,255,136,0.2); color: var(--green); }
+.quiz-fb.err { background: rgba(255,71,87,0.08); border: 1px solid rgba(255,71,87,0.2); color: var(--red); }
+
+/* NAV FOOTER */
+.nav-footer {
+  display: flex;
+  gap: 12px;
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+/* BADGE */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.b-green { background: var(--green-d); color: var(--green); }
+.b-red { background: var(--red-d); color: var(--red); }
+.b-cyan { background: var(--cyan-d); color: var(--cyan); }
+.b-yellow { background: var(--yellow-d); color: var(--yellow); }
+.b-orange { background: var(--orange-d); color: var(--orange); }
+.b-purple { background: var(--purple-d); color: var(--purple); }
+
+/* CODE BLOCK */
+.codeblock {
+  background: #020508;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.8;
+  overflow-x: auto;
+  margin: 10px 0;
+}
+.c-g { color: var(--green); }
+.c-c { color: var(--cyan); }
+.c-y { color: var(--yellow); }
+.c-r { color: var(--red); }
+.c-o { color: var(--orange); }
+.c-d { color: var(--dim); }
+.c-p { color: var(--purple); }
+
+/* DEVICE ICONS */
+.device {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.device-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  border: 2px solid var(--border2);
+  background: var(--surface2);
+  transition: all 0.3s;
+  position: relative;
+}
+.device-label { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+
+/* SIGNAL RINGS */
+@keyframes ring {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(2.5); opacity: 0; }
+}
+.signal-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 12px;
+  border: 2px solid var(--cyan);
+  animation: ring 1.5s ease-out infinite;
+}
+.signal-ring:nth-child(2) { animation-delay: 0.5s; }
+.signal-ring:nth-child(3) { animation-delay: 1s; }
+
+/* PACKET ANIMATION */
+@keyframes packetMove {
+  0% { left: var(--start-x); opacity: 1; }
+  90% { opacity: 1; }
+  100% { left: var(--end-x); opacity: 0; }
+}
+
+/* FLOW STEPS */
+.flow-step {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+  transition: all 0.4s;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.flow-step.active {
+  border-color: var(--cyan);
+  background: rgba(0,212,255,0.1);
+  color: var(--cyan);
+  box-shadow: 0 0 12px rgba(0,212,255,0.2);
+}
+.flow-step.done {
+  border-color: rgba(0,255,136,0.3);
+  background: rgba(0,255,136,0.06);
+  color: var(--green);
+}
+.flow-step.danger {
+  border-color: var(--red);
+  background: rgba(255,71,87,0.1);
+  color: var(--red);
+  box-shadow: 0 0 12px rgba(255,71,87,0.2);
+}
+
+/* ANALOGY */
+.analogy {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px;
+  background: rgba(0,212,255,0.04);
+  border-left: 3px solid var(--cyan);
+  border-radius: 0 8px 8px 0;
+  margin: 12px 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(232,244,255,0.75);
+}
+.analogy-icon { font-size: 24px; flex-shrink: 0; }
+
+/* TOGGLE */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: var(--surface2);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.toggle-track {
+  width: 42px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--border2);
+  position: relative;
+  transition: background 0.3s;
+  flex-shrink: 0;
+}
+.toggle-track.on { background: var(--cyan); }
+.toggle-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  transition: left 0.3s;
+}
+.toggle-track.on .toggle-thumb { left: 23px; }
+
+/* TOOL CARD */
+.tool-card {
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  cursor: grab;
+  transition: all 0.2s;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tool-card:hover { border-color: var(--cyan); transform: translateY(-2px); }
+.tool-name { font-family: var(--mono); font-size: 13px; color: var(--cyan); margin-bottom: 4px; }
+.tool-role { font-size: 11px; color: var(--dim); }
+
+/* STAGE SLOT */
+.stage-slot {
+  padding: 12px;
+  border-radius: 8px;
+  border: 2px dashed var(--border);
+  background: rgba(0,0,0,0.2);
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--dim);
+  transition: all 0.2s;
+}
+.stage-slot.filled { border-style: solid; border-color: var(--green); background: rgba(0,255,136,0.05); color: var(--green); }
+.stage-slot.wrong-fill { border-color: var(--red); background: rgba(255,71,87,0.05); color: var(--red); }
+
+/* SCROLLBAR */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* TOAST */
+#toast {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  padding: 11px 18px;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  z-index: 10000;
+  opacity: 0;
+  transform: translateY(30px);
+  transition: all 0.3s;
+  max-width: 300px;
+}
+#toast.show { opacity: 1; transform: translateY(0); }
+#toast.ok { background: var(--green); color: #000; }
+#toast.err { background: var(--red); color: white; }
+#toast.info { background: var(--cyan); color: #000; }
+
+/* CANVAS AREA */
+.canvas-area {
+  position: relative;
+  height: 200px;
+  background: var(--bg2);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+/* ATTACK STEP */
+.attack-step {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  margin-bottom: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.attack-step:hover { border-color: var(--orange); }
+.attack-step.active-step { border-color: var(--orange); background: rgba(255,127,63,0.06); }
+.attack-step.done-step { border-color: rgba(0,255,136,0.3); }
+.step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mono);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.step-content { flex: 1; }
+.step-title { font-size: 13px; font-weight: 600; }
+.step-sub { font-size: 12px; color: var(--dim); margin-top: 3px; font-family: var(--mono); }
+
+/* FRAME VISUAL */
+.frame-box {
+  display: flex;
+  gap: 2px;
+  margin: 10px 0;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.frame-field {
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-width: 60px;
+}
+.ff-type { border-color: var(--cyan-d); background: rgba(0,212,255,0.08); color: var(--cyan); }
+.ff-src { border-color: var(--blue-d); background: rgba(59,130,246,0.08); color: var(--blue); }
+.ff-dst { border-color: var(--purple-d); background: rgba(168,85,247,0.08); color: var(--purple); }
+.ff-body { border-color: var(--green-d); background: rgba(0,255,136,0.08); color: var(--green); }
+.ff-lock { border-color: var(--yellow-d); background: rgba(251,191,36,0.08); color: var(--yellow); }
+.frame-field:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+
+/* HARDWARE CARD */
+.hw-card {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  transition: all 0.3s;
+}
+.hw-card.capable { border-color: var(--green); background: rgba(0,255,136,0.04); }
+.hw-card.limited { border-color: var(--red); background: rgba(255,71,87,0.04); }
+.hw-icon { font-size: 28px; margin-bottom: 10px; }
+.hw-name { font-family: var(--mono); font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+.hw-cap { font-size: 12px; color: var(--dim); }
+.hw-feat { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+.hw-feat-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+/* CHAIN NODE */
+.chain-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  cursor: pointer;
+  transition: all 0.2s;
+  min-width: 80px;
+  text-align: center;
+}
+.chain-node:hover { border-color: var(--orange); }
+.chain-node.selected { border-color: var(--orange); background: rgba(255,127,63,0.08); }
+.cn-icon { font-size: 20px; }
+.cn-label { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+
+/* PMFBADGE */
+.pmf-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* SECURITY Q */
+.sec-q {
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,71,87,0.2);
+  background: rgba(255,71,87,0.04);
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.sec-q:hover { background: rgba(255,71,87,0.08); }
+.sec-q-title { font-size: 13px; color: var(--red); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.sec-q-body { margin-top: 10px; font-size: 12px; color: var(--dim); line-height: 1.6; font-family: var(--mono); display: none; }
+.sec-q-body.open { display: block; }
+
+/* TIMELINE */
+.timeline-item {
+  display: flex;
+  gap: 14px;
+  padding: 14px;
+  border-left: 2px solid var(--border);
+  margin-left: 12px;
+  padding-left: 20px;
+  position: relative;
+}
+.timeline-item::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border2);
+  position: absolute;
+  left: -6px;
+  top: 18px;
+  transition: background 0.3s;
+}
+.timeline-item.tl-active::before { background: var(--orange); box-shadow: 0 0 8px var(--orange); }
+.timeline-item.tl-done::before { background: var(--green); }
+.tl-label { font-family: var(--mono); font-size: 12px; color: var(--dim); min-width: 80px; }
+.tl-content { font-size: 13px; }
+
+/* SVG CANVAS for wave */
+.wave-canvas { width: 100%; height: 120px; }
+
+/* STATUS BAR */
+.status-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.status-pill {
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-family: var(--mono);
+  font-size: 11px;
+  border: 1px solid var(--border);
+  color: var(--dim);
+}
+.status-pill.active-pill { border-color: var(--cyan); color: var(--cyan); background: rgba(0,212,255,0.06); }
+
+/* RESPONSIVE */
+@media (max-width: 700px) {
+  .sidebar { width: 50px; }
+  .logo-text, .logo-sub, .nav-item span:not(.nav-dot) { display: none; }
+  .module { padding: 20px 16px; }
+  .two-col, .three-col { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ============================================================
+// UTILS
+// ============================================================
+function toast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `show ${type}`;
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.className = '', 3200);
+}
+
+function Quiz({ id, q, opts, correctIdx, explanation }) {
+  const [chosen, setChosen] = useState(null);
+  const answered = chosen !== null;
+  function pick(i) {
+    if (answered) return;
+    setChosen(i);
+    if (i === correctIdx) { toast('✅ Correct! +5 pts', 'ok'); }
+    else { toast('❌ Incorrect.', 'err'); }
+  }
+  return (
+    <div className="quiz-wrap">
+      <div className="quiz-q">{q}</div>
+      <div className="quiz-opts">
+        {opts.map((o, i) => (
+          <button key={i}
+            className={`quiz-opt ${answered ? 'locked' : ''} ${answered && i === correctIdx ? 'correct' : ''} ${answered && chosen === i && i !== correctIdx ? 'wrong' : ''}`}
+            onClick={() => pick(i)}>
+            {o}
+          </button>
+        ))}
+      </div>
+      {answered && (
+        <div className={`quiz-fb show ${chosen === correctIdx ? 'ok' : 'err'}`}>
+          {chosen === correctIdx ? '✅ ' : '❌ '}{explanation}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NavFooter({ current, total, onNext, onPrev, onComplete }) {
+  return (
+    <div className="nav-footer">
+      {current > 1 && <button className="btn btn-outline" onClick={onPrev}>← BACK</button>}
+      {current < total
+        ? <button className="btn btn-cyan" onClick={onNext}>NEXT MODULE →</button>
+        : <button className="btn btn-green" onClick={onComplete}>🏁 COMPLETE LAB</button>
+      }
+    </div>
+  );
+}
+
+function Toggle({ label, value, onChange, onColor = 'var(--cyan)' }) {
+  return (
+    <div className="toggle-row" onClick={() => onChange(!value)}>
+      <div className={`toggle-track ${value ? 'on' : ''}`} style={value ? {background: onColor} : {}}>
+        <div className="toggle-thumb" />
+      </div>
+      <span style={{color: value ? 'var(--white)' : 'var(--dim)'}}>{label}</span>
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 1 — Wi-Fi Fundamentals
+// ============================================================
+function Mod1({ onNext }) {
+  const [waveAnim, setWaveAnim] = useState(false);
+  const [mode, setMode] = useState('wireless');
+  const [secQ, setSecQ] = useState(false);
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 01 — Foundations</div>
+      <div className="mod-title" style={{color:'var(--green)'}}>Wi-Fi <span style={{color:'var(--white)'}}>Fundamentals</span></div>
+      <div className="mod-desc">Wi-Fi is not magic — it's radio. Understanding this is the foundation of everything that follows.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--green)'}}>📡 Radio Wave Visualization</div>
+        <div style={{textAlign:'center',marginBottom:12}}>
+          <button className="btn btn-green" onClick={() => setWaveAnim(!waveAnim)} style={{marginRight:8}}>
+            {waveAnim ? '⏸ PAUSE' : '▶ TRANSMIT'}
+          </button>
+        </div>
+        <svg className="wave-canvas" viewBox="0 0 700 120">
+          {/* AP */}
+          <rect x="30" y="40" width="40" height="40" rx="6" fill="#0c1220" stroke="#1a2740" strokeWidth="2"/>
+          <text x="50" y="66" textAnchor="middle" fontSize="18">📡</text>
+          <text x="50" y="92" textAnchor="middle" fontSize="9" fill="#4a6080" fontFamily="Share Tech Mono">AP</text>
+
+          {/* Radio waves */}
+          {waveAnim && [1,2,3].map(i => (
+            <circle key={i} cx="50" cy="60" r={i*60} fill="none" stroke="var(--green)" strokeWidth="1.5"
+              style={{opacity: 0.4/i, animation: `ring ${1.5}s ease-out ${(i-1)*0.5}s infinite`}}/>
+          ))}
+
+          {/* Client */}
+          <rect x="610" y="40" width="40" height="40" rx="6" fill="#0c1220" stroke="#1a2740" strokeWidth="2"/>
+          <text x="630" y="66" textAnchor="middle" fontSize="18">💻</text>
+          <text x="630" y="92" textAnchor="middle" fontSize="9" fill="#4a6080" fontFamily="Share Tech Mono">CLIENT</text>
+
+          {/* Attacker */}
+          <rect x="310" y="10" width="40" height="40" rx="6" fill="#0c1220" stroke="#3d0010" strokeWidth="2"/>
+          <text x="330" y="36" textAnchor="middle" fontSize="18">😈</text>
+          <text x="330" y="58" textAnchor="middle" fontSize="9" fill="#ff4757" fontFamily="Share Tech Mono">ATTACKER</text>
+
+          {/* Data flow */}
+          {waveAnim && (
+            <text x="340" y="80" textAnchor="middle" fontSize="10" fill="var(--yellow)" fontFamily="Share Tech Mono">
+              ← Signal travels through open air →
+            </text>
+          )}
+
+          <line x1="90" y1="60" x2="610" y2="60" stroke="#1a2740" strokeWidth="1" strokeDasharray="4,4"/>
+        </svg>
+        <div className="analogy">
+          <div className="analogy-icon">📢</div>
+          <div>Imagine shouting in a large room. <strong>Everyone in the room can hear you</strong> — not just the person you're talking to. Wi-Fi is the same: your data travels through air, and anyone with a receiver can potentially hear it.</div>
+        </div>
+      </div>
+
+      <div className="two-col">
+        <div className="card" style={{borderColor: mode === 'wired' ? 'var(--blue)' : 'var(--border)', cursor:'pointer'}} onClick={() => setMode('wired')}>
+          <div className="card-title" style={{color:'var(--blue)'}}>🔌 WIRED (Private)</div>
+          <div style={{fontSize:13, color:'rgba(232,244,255,0.6)', lineHeight:1.6}}>
+            Data travels through a <strong style={{color:'var(--white)'}}>physical cable</strong>. To intercept it, you need physical access to the wire. Like a <strong style={{color:'var(--white)'}}>private telephone line</strong>.
+          </div>
+          <div style={{marginTop:10, fontFamily:'var(--mono)', fontSize:11, color:'var(--blue)'}}>✓ Physical isolation<br/>✓ Hard to intercept remotely<br/>✓ Bounded medium</div>
+        </div>
+        <div className="card" style={{borderColor: mode === 'wireless' ? 'var(--red)' : 'var(--border)', cursor:'pointer'}} onClick={() => setMode('wireless')}>
+          <div className="card-title" style={{color:'var(--red)'}}>📡 WIRELESS (Public Air)</div>
+          <div style={{fontSize:13, color:'rgba(232,244,255,0.6)', lineHeight:1.6}}>
+            Data travels through <strong style={{color:'var(--white)'}}>open air</strong> as radio waves. Anyone with the right equipment in range can detect the signal. Like <strong style={{color:'var(--white)'}}>shouting in a room</strong>.
+          </div>
+          <div style={{marginTop:10, fontFamily:'var(--mono)', fontSize:11, color:'var(--red)'}}>⚠ Shared medium<br/>⚠ Observable by design<br/>⚠ No physical boundary</div>
+        </div>
+      </div>
+
+      <div className="card" style={{borderColor:'var(--yellow-d)'}}>
+        <div className="card-title" style={{color:'var(--yellow)'}}>⚡ KEY INSIGHT</div>
+        <div style={{fontSize:14, lineHeight:1.7, color:'rgba(232,244,255,0.8)'}}>
+          Wi-Fi is a <strong style={{color:'var(--yellow)'}}>shared medium</strong>. All devices near an access point are on the same "air". This is not a bug — it's the fundamental physics of radio communication.
+          <br/><br/>
+          The implications for security are enormous: <strong style={{color:'var(--orange)'}}>anyone nearby can observe Wi-Fi frames</strong> without connecting to the network.
+        </div>
+      </div>
+
+      <Quiz q="Why is Wi-Fi inherently more observable than wired networking?"
+        opts={["Because Wi-Fi is slower", "Because radio signals travel through open air and anyone nearby can receive them", "Because Wi-Fi has no encryption", "Because Wi-Fi uses a different cable type"]}
+        correctIdx={1}
+        explanation="Radio waves propagate through open air. There's no physical barrier preventing others from receiving the signal. Encryption hides the content, but the frames themselves are always observable."
+      />
+
+      <NavFooter current={1} total={17} onNext={onNext} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 2 — Protocol Thinking
+// ============================================================
+function Mod2({ onNext, onPrev }) {
+  const [chaos, setChaos] = useState(false);
+  const [step, setStep] = useState(-1);
+  const steps = ['Device A wants to talk', 'Checks if medium is free (CSMA/CA)', 'Transmits frame', 'Waits for ACK', 'ACK received — success!'];
+  const chaosSteps = ['All devices talk at once', 'Collision!', 'Collision!', 'Nobody heard anything', '💥 Total failure'];
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 02 — Protocol Layer</div>
+      <div className="mod-title" style={{color:'var(--yellow)'}}>Protocol <span style={{color:'var(--white)'}}>Thinking</span></div>
+      <div className="mod-desc">IEEE 802.11 is the rulebook that makes Wi-Fi work. Without rules, radio communication collapses into chaos.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--yellow)'}}>📋 Protocol = Rules for Shared Air</div>
+        <div className="analogy">
+          <div className="analogy-icon">🚦</div>
+          <div>A protocol is like <strong>traffic lights at an intersection</strong>. Without them, everyone goes at once and crashes. IEEE 802.11 defines who can talk, when, and how — turning chaotic radio into reliable communication.</div>
+        </div>
+
+        <div style={{display:'flex', gap:12, alignItems:'center', marginBottom:14, flexWrap:'wrap'}}>
+          <Toggle label="CHAOS MODE (no rules)" value={chaos} onChange={setChaos} onColor="var(--red)" />
+          <button className="btn btn-cyan" onClick={() => { setStep(-1); setTimeout(() => setStep(0), 100); }}>▶ RUN SIMULATION</button>
+        </div>
+
+        <div style={{display:'flex', flexDirection:'column', gap:6}}>
+          {(chaos ? chaosSteps : steps).map((s, i) => (
+            <div key={i} className={`flow-step ${step === i ? (chaos ? 'danger' : 'active') : step > i ? 'done' : ''}`}
+              style={{cursor:'default'}}>
+              {chaos ? '⚡' : `${i+1}.`} {s}
+            </div>
+          ))}
+        </div>
+        {step >= 0 && step < steps.length && (
+          <div style={{textAlign:'right', marginTop:8}}>
+            <button className="btn btn-outline" onClick={() => setStep(s => Math.min(s+1, steps.length))}>Next →</button>
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--yellow)'}}>🎯 What IEEE 802.11 Controls</div>
+        <div className="three-col">
+          {[
+            {icon:'🗣️', title:'Who Talks', desc:'Only one device transmits at a time using CSMA/CA collision avoidance'},
+            {icon:'⏱️', title:'When to Talk', desc:'Timing rules prevent simultaneous transmissions (backoff timers)'},
+            {icon:'📦', title:'How to Package', desc:'Frame structure, headers, addressing — the envelope format for data'},
+          ].map((item, i) => (
+            <div key={i} className="card" style={{background:'var(--bg2)'}}>
+              <div style={{fontSize:24, marginBottom:8}}>{item.icon}</div>
+              <div style={{fontFamily:'var(--mono)', fontSize:12, color:'var(--yellow)', marginBottom:6}}>{item.title}</div>
+              <div style={{fontSize:12, color:'var(--dim)', lineHeight:1.6}}>{item.desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card" style={{borderColor:'rgba(251,191,36,0.2)'}}>
+        <div className="card-title" style={{color:'var(--yellow)'}}>⚠️ CRITICAL NOTE</div>
+        <div style={{fontSize:14, lineHeight:1.7}}>
+          IEEE 802.11 was designed primarily for <strong style={{color:'var(--yellow)'}}>functionality and compatibility</strong>, not security.
+          The protocol defines how devices communicate — but the original design made a critical assumption:
+          <br/><br/>
+          <span style={{fontFamily:'var(--mono)', color:'var(--red)', fontSize:13}}>
+            "If a frame follows the protocol rules, it must be legitimate."
+          </span>
+          <br/><br/>
+          <strong style={{color:'var(--orange)'}}>This assumption is the root of the deauthentication attack.</strong>
+        </div>
+      </div>
+
+      <Quiz q="What is the primary purpose of IEEE 802.11?"
+        opts={["To encrypt all Wi-Fi traffic", "To define rules for how devices share the wireless medium", "To assign IP addresses to devices", "To manage internet routing"]}
+        correctIdx={1}
+        explanation="IEEE 802.11 is a MAC-layer protocol defining how devices access and share the wireless medium — timing, frame structure, and coordination. Encryption (WPA) is a separate layer on top."
+      />
+
+      <NavFooter current={2} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 3 — Wi-Fi Components & Identity
+// ============================================================
+function Mod3({ onNext, onPrev }) {
+  const [selected, setSelected] = useState(null);
+  const [channel, setChannel] = useState(6);
+
+  const items = {
+    ap: { icon:'📡', title:'Access Point (AP)', color:'var(--cyan)', desc:'The AP is the central hub — it broadcasts beacon frames every ~100ms announcing its existence. Each AP has a BSSID (its MAC address, unique hardware identifier) and broadcasts an SSID (human-readable name like "HomeWifi"). APs can serve many clients simultaneously.' },
+    ssid: { icon:'🏷️', title:'SSID — Network Name', color:'var(--green)', desc:'Service Set Identifier. The human-readable name you see when scanning (e.g., "CoffeeShop_5G"). Any device can broadcast any SSID — there is NO authentication of SSID claims. This is why evil twin attacks work.' },
+    bssid: { icon:'🔢', title:'BSSID — Hardware Address', color:'var(--blue)', desc:'The 6-byte MAC address of the AP radio hardware (e.g., AA:BB:CC:DD:EE:FF). Unlike SSID, BSSID is harder to spoof but NOT impossible. Critical for targeting: attackers use BSSID to specifically target one network.' },
+    mac: { icon:'🪪', title:'MAC Address', color:'var(--purple)', desc:'Every Wi-Fi device has a Media Access Control address — 6 bytes uniquely identifying the hardware. In frames, you see Source MAC and Destination MAC. Critical vulnerability: MAC addresses are in plain text even in encrypted networks, and can be spoofed by software.' },
+    channel: { icon:'📻', title:'Channels', color:'var(--yellow)', desc:'Wi-Fi uses specific frequency channels (1-13 in 2.4GHz, 36+ in 5GHz). Each AP operates on one channel. To observe all networks, you must tune to each channel (or scan all channels rapidly). This is what "channel hopping" in monitor mode does.' },
+  };
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 03 — Components & Identity</div>
+      <div className="mod-title" style={{color:'var(--cyan)'}}>Wi-Fi <span style={{color:'var(--white)'}}>Components</span></div>
+      <div className="mod-desc">Before attacking or defending a network, you must understand its identity — the names, addresses, and frequencies involved.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--cyan)'}}>🗺️ Network Map — Click Components</div>
+        <div style={{display:'flex', alignItems:'center', justifyContent:'space-around', padding:'20px 10px', flexWrap:'wrap', gap:20}}>
+          {Object.entries(items).map(([key, item]) => (
+            <div key={key} className="device" onClick={() => setSelected(key)}>
+              <div className="device-icon" style={{borderColor: selected === key ? item.color : 'var(--border2)', boxShadow: selected === key ? `0 0 16px ${item.color}40` : 'none'}}>
+                <span>{item.icon}</span>
+              </div>
+              <div className="device-label" style={{color: selected === key ? item.color : 'var(--dim)'}}>{key.toUpperCase()}</div>
+            </div>
+          ))}
+        </div>
+        {selected && (
+          <div className={`infobox ib-cyan show`}>
+            <strong style={{color: items[selected].color}}>{items[selected].title}</strong>
+            <br/><br/>{items[selected].desc}
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--yellow)'}}>📻 Channel Simulator</div>
+        <div style={{marginBottom:10, fontSize:13, color:'var(--dim)'}}>Tuning to channel: <strong style={{color:'var(--yellow)'}}>{channel}</strong> (2.4 GHz)</div>
+        <div style={{display:'flex', flexWrap:'wrap', gap:6, marginBottom:14}}>
+          {[1,2,3,4,5,6,7,8,9,10,11,12,13].map(ch => (
+            <button key={ch} className="btn"
+              style={{padding:'6px 10px', fontSize:11, background: channel === ch ? 'var(--yellow)' : 'var(--surface2)',
+                color: channel === ch ? '#000' : 'var(--dim)', border: `1px solid ${channel === ch ? 'var(--yellow)' : 'var(--border)'}` }}
+              onClick={() => setChannel(ch)}>{ch}</button>
+          ))}
+        </div>
+        <div className="codeblock">
+          <span className="c-d">Scanning channel </span><span className="c-y">{channel}</span><span className="c-d"> ({(2407 + channel*5)/1000} GHz)...</span><br/>
+          {channel === 1 && <><span className="c-g">BSSID: AA:BB:CC:11:22:33</span><span className="c-d">  SSID: HomeNetwork  PWR: -45</span><br/></>}
+          {channel === 6 && <><span className="c-g">BSSID: DD:EE:FF:44:55:66</span><span className="c-d">  SSID: CoffeeShop_Wifi  PWR: -72</span><br/><span className="c-g">BSSID: 11:22:33:AA:BB:CC</span><span className="c-d">  SSID: OfficeNet  PWR: -68</span><br/></>}
+          {channel === 11 && <><span className="c-g">BSSID: 77:88:99:AA:BB:CC</span><span className="c-d">  SSID: Neighbors_5G  PWR: -81</span><br/></>}
+          {![1,6,11].includes(channel) && <><span className="c-d">No networks found on this channel.</span><br/><span className="c-d">Channels 1, 6, 11 are most common (non-overlapping).</span></>}
+        </div>
+      </div>
+
+      <Quiz q="An attacker finds a network called 'BankSecure'. How can they be sure it's the real bank network?"
+        opts={["By the SSID name alone", "SSIDs cannot be faked", "They can't — SSIDs are unauthenticated claims anyone can broadcast", "By checking the channel number"]}
+        correctIdx={2}
+        explanation="SSIDs are just names — any device can broadcast any SSID. Without additional verification (certificate pinning, MAC check), you cannot confirm the AP's identity from SSID alone. This enables 'evil twin' attacks."
+      />
+
+      <NavFooter current={3} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 4 — Wi-Fi Frames
+// ============================================================
+function Mod4({ onNext, onPrev }) {
+  const [activeField, setActiveField] = useState(null);
+  const [frameType, setFrameType] = useState('mgmt');
+
+  const fieldInfo = {
+    type: {
+      mgmt: 'Frame Type: MANAGEMENT — Control messages like beacons, probes, auth, and DEAUTH. These manage the connection lifecycle. ⚠️ Historically NOT encrypted and NOT authenticated.',
+      ctrl: 'Frame Type: CONTROL — Low-level MAC control frames like ACK, RTS, CTS. They help coordinate channel access. Also unencrypted.',
+      data: 'Frame Type: DATA — The actual payload carrying your internet traffic. Encrypted by WPA2/WPA3. Protected. The attacker cannot read this.',
+    },
+    src: 'Source MAC: The hardware address claiming to send this frame. ⚠️ This is in plain text and can be FORGED by software. The receiver has no way to cryptographically verify it.',
+    dst: 'Destination MAC: Who this frame is for. FF:FF:FF:FF:FF:FF means "everyone" (broadcast). Management frames like beacons are broadcast.',
+    body: {
+      mgmt: 'Body: Management frame payload. For DEAUTH, this contains a reason code (e.g., reason 3 = "leaving network"). No signature. No authentication. Pure trust.',
+      ctrl: 'Body: Short control data — ACK IDs, timing info. Very small frames.',
+      data: 'Body: ENCRYPTED data payload. This is your HTTP/HTTPS traffic, encrypted by WPA keys. Even the attacker listening can only see gibberish here.',
+    },
+    lock: {
+      mgmt: '🔓 UNPROTECTED: Management frames have NO encryption and historically NO authentication. Before 802.11w (PMF), any device could forge a management frame.',
+      ctrl: '🔓 UNPROTECTED: Control frames are also unencrypted. Required for basic MAC coordination.',
+      data: '🔒 PROTECTED: Data frames are encrypted by WPA2/WPA3. The key is negotiated during the 4-way handshake and only known to the AP and authenticated client.',
+    }
+  };
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 04 — Frame Analysis</div>
+      <div className="mod-title" style={{color:'var(--purple)'}}>Wi-Fi <span style={{color:'var(--white)'}}>Frames</span></div>
+      <div className="mod-desc">Everything in Wi-Fi is a "frame" — a structured packet of data. Understanding frame types is the key to understanding the vulnerability.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--purple)'}}>🔍 Frame Builder — Click Each Field</div>
+        <div style={{marginBottom:14, display:'flex', gap:8, flexWrap:'wrap'}}>
+          {[{k:'mgmt',l:'Management'},{k:'ctrl',l:'Control'},{k:'data',l:'Data'}].map(({k,l}) => (
+            <button key={k} className="btn" onClick={() => { setFrameType(k); setActiveField(null); }}
+              style={{background: frameType === k ? 'var(--purple)' : 'var(--surface2)', color: frameType === k ? 'white' : 'var(--dim)', border:`1px solid ${frameType===k?'var(--purple)':'var(--border)'}`}}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <div className="frame-box">
+          <div className="frame-field ff-type" onClick={() => setActiveField('type')}>
+            TYPE<br/>{frameType.toUpperCase()}
+          </div>
+          <div className="frame-field ff-src" onClick={() => setActiveField('src')}>
+            SRC MAC<br/>AA:BB:CC...
+          </div>
+          <div className="frame-field ff-dst" onClick={() => setActiveField('dst')}>
+            DST MAC<br/>FF:FF:FF...
+          </div>
+          <div className="frame-field ff-body" onClick={() => setActiveField('body')}>
+            BODY<br/>{frameType === 'data' ? '🔒 ENC' : '📋 PLAIN'}
+          </div>
+          <div className="frame-field ff-lock" onClick={() => setActiveField('lock')}>
+            {frameType === 'data' ? '🔒' : '🔓'}<br/>{frameType === 'data' ? 'CRYPTO' : 'OPEN'}
+          </div>
+        </div>
+        {activeField && (
+          <div className={`infobox ${frameType === 'data' && activeField !== 'src' && activeField !== 'dst' ? 'ib-green' : 'ib-orange'} show`}>
+            <strong style={{fontFamily:'var(--mono)', fontSize:11}}>
+              {typeof fieldInfo[activeField] === 'string' ? activeField.toUpperCase() : activeField.toUpperCase() + ' (' + frameType.toUpperCase() + ')'}:
+            </strong><br/><br/>
+            {typeof fieldInfo[activeField] === 'string' ? fieldInfo[activeField] : fieldInfo[activeField][frameType]}
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{borderColor:'rgba(255,71,87,0.3)'}}>
+        <div className="card-title" style={{color:'var(--red)'}}>🚨 THE CRITICAL VULNERABILITY</div>
+        <div style={{fontSize:14, lineHeight:1.7}}>
+          Management frames — specifically <strong style={{color:'var(--red)'}}>Deauthentication frames</strong> — control whether a client stays connected to an AP.
+          <br/><br/>
+          Before 802.11w (PMF), these frames were:
+        </div>
+        <div style={{fontFamily:'var(--mono)', fontSize:12, marginTop:12, display:'flex', flexDirection:'column', gap:6}}>
+          <div><span className="badge b-red">NO ENCRYPTION</span> &nbsp; Anyone nearby can read them</div>
+          <div><span className="badge b-red">NO AUTHENTICATION</span> &nbsp; Anyone can forge them</div>
+          <div><span className="badge b-red">BLIND TRUST</span> &nbsp; Clients accept them without verification</div>
+          <div><span className="badge b-orange">NORMAL OPERATION</span> &nbsp; They look identical to legitimate frames</div>
+        </div>
+      </div>
+
+      <Quiz q="Why are management frames a security concern?"
+        opts={["They carry too much data", "They are not encrypted or authenticated, so anyone can forge them", "They use a different frequency", "They are only sent by clients, not APs"]}
+        correctIdx={1}
+        explanation="Management frames were designed for functionality, not security. Without encryption or authentication, an attacker can craft a perfectly valid-looking frame and inject it — the receiver has no way to detect the forgery."
+      />
+
+      <NavFooter current={4} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 5 — Connection Lifecycle
+// ============================================================
+function Mod5({ onNext, onPrev }) {
+  const [step, setStep] = useState(-1);
+  const [auto, setAuto] = useState(false);
+  const autoRef = useRef(null);
+
+  const steps = [
+    { label:'BEACON', icon:'📡', from:'AP', to:'ALL', color:'var(--cyan)', desc:'AP broadcasts Beacon frames every ~100ms: "I am here! SSID: HomeNet, Channel: 6, Capabilities: WPA2"' },
+    { label:'PROBE REQUEST', icon:'🔍', from:'CLIENT', to:'AP', color:'var(--blue)', desc:'Client actively scans: "Hello? Is anyone broadcasting HomeNet?" sent to broadcast address.' },
+    { label:'PROBE RESPONSE', icon:'📋', from:'AP', to:'CLIENT', color:'var(--blue)', desc:'AP responds with its full capabilities, confirming it supports the requested network.' },
+    { label:'AUTH REQUEST', icon:'🤝', from:'CLIENT', to:'AP', color:'var(--green)', desc:'Client sends 802.11 authentication request. Note: this is NOT WPA authentication — it\'s just a basic handshake to begin joining.' },
+    { label:'AUTH RESPONSE', icon:'✅', from:'AP', to:'CLIENT', color:'var(--green)', desc:'AP responds "Authentication OK". Client is now pre-authenticated at the 802.11 layer.' },
+    { label:'ASSOC REQUEST', icon:'🔗', from:'CLIENT', to:'AP', color:'var(--yellow)', desc:'Client requests to formally join: "I want to connect to your network. Here are my capabilities."' },
+    { label:'ASSOC RESPONSE', icon:'🎟️', from:'AP', to:'CLIENT', color:'var(--yellow)', desc:'AP assigns an Association ID (AID) and confirms the client is now associated.' },
+    { label:'4-WAY HANDSHAKE', icon:'🔐', from:'AP↔CLIENT', to:'', color:'var(--purple)', desc:'WPA2 key exchange — AP and client prove knowledge of the password and derive encryption keys. This is what attackers want to capture.' },
+    { label:'ENCRYPTED DATA', icon:'📦', from:'CLIENT↔AP', to:'', color:'var(--green)', desc:'Normal encrypted data flow. All traffic is now protected by the session keys.' },
+    { label:'DEAUTH FRAME', icon:'🚫', from:'AP or CLIENT', to:'', color:'var(--red)', desc:'Either side can end the connection. Or... an attacker can forge this frame. Client disconnects immediately — no questions asked.' },
+  ];
+
+  useEffect(() => {
+    if (auto && step < steps.length - 1) {
+      autoRef.current = setInterval(() => {
+        setStep(s => {
+          if (s >= steps.length - 1) { clearInterval(autoRef.current); setAuto(false); return s; }
+          return s + 1;
+        });
+      }, 1000);
+    }
+    return () => clearInterval(autoRef.current);
+  }, [auto]);
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 05 — Lifecycle</div>
+      <div className="mod-title" style={{color:'var(--orange)'}}>Normal Connection <span style={{color:'var(--white)'}}>Flow</span></div>
+      <div className="mod-desc">A Wi-Fi connection involves a precise sequence of frames. Understanding each step reveals where the attack can be inserted.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--orange)'}}>📋 Connection Lifecycle — Step Through</div>
+        <div style={{display:'flex', gap:8, marginBottom:14, flexWrap:'wrap'}}>
+          <button className="btn btn-orange" onClick={() => { setStep(-1); setAuto(false); setTimeout(() => setAuto(true), 100); }}>▶ AUTO</button>
+          <button className="btn btn-outline" onClick={() => setStep(s => Math.min(s+1, steps.length-1))}>NEXT STEP →</button>
+          <button className="btn btn-outline" onClick={() => { setStep(-1); setAuto(false); }}>↺ RESET</button>
+        </div>
+
+        <div style={{display:'flex', flexDirection:'column', gap:6}}>
+          {steps.map((s, i) => (
+            <div key={i} onClick={() => setStep(i)}
+              className={`flow-step ${step === i ? 'active' : step > i ? 'done' : ''} ${i === 9 ? 'danger' : ''}`}
+              style={{cursor:'pointer', borderColor: step === i ? s.color : undefined, color: step === i ? s.color : undefined}}>
+              <span style={{fontFamily:'var(--mono)', marginRight:8, opacity:0.5}}>{String(i+1).padStart(2,'0')}</span>
+              {s.icon} {s.label} &nbsp;
+              <span style={{fontSize:10, opacity:0.6}}>{s.from} {s.to ? `→ ${s.to}` : ''}</span>
+            </div>
+          ))}
+        </div>
+        {step >= 0 && (
+          <div className="infobox ib-cyan show" style={{marginTop:12, borderColor: steps[step].color + '60'}}>
+            <strong style={{color: steps[step].color}}>{steps[step].icon} {steps[step].label}</strong>
+            <br/><br/>
+            {steps[step].desc}
+            {step === 9 && <><br/><br/><span style={{color:'var(--red)', fontFamily:'var(--mono)', fontSize:12}}>⚠️ ATTACK VECTOR: This deauthentication frame is the weapon in the deauth attack.</span></>}
+          </div>
+        )}
+      </div>
+
+      <Quiz q="At what step does WPA2 key exchange (4-way handshake) happen?"
+        opts={["During initial beacon broadcast", "After Association — before data flows", "During the Authentication Request", "Inside every data frame"]}
+        correctIdx={1}
+        explanation="The 4-way handshake occurs after 802.11 Association is complete. It proves both sides know the PSK without revealing it, and derives the session encryption keys (PTK). This is the critical capture target in deauth attacks."
+      />
+
+      <NavFooter current={5} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 6 — Authentication vs Encryption
+// ============================================================
+function Mod6({ onNext, onPrev }) {
+  const [challenge, setChallenge] = useState({});
+
+  const items = [
+    {frame:'Beacon Frame', encrypted:false, auth:false, q:true},
+    {frame:'Deauth Frame', encrypted:false, auth:false, q:true},
+    {frame:'Data Frame (WPA2)', encrypted:true, auth:true, q:true},
+    {frame:'Probe Request', encrypted:false, auth:false, q:true},
+    {frame:'4-Way Handshake', encrypted:false, auth:true, q:true},
+  ];
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 06 — Crypto Concepts</div>
+      <div className="mod-title" style={{color:'var(--red)'}}>Authentication <span style={{color:'var(--white)'}}>vs</span> Encryption</div>
+      <div className="mod-desc">These two concepts are often confused. Understanding the difference explains exactly why deauth attacks work.</div>
+
+      <div className="two-col">
+        <div className="card" style={{borderColor:'rgba(59,130,246,0.4)'}}>
+          <div className="card-title" style={{color:'var(--blue)'}}>🔐 AUTHENTICATION</div>
+          <div style={{fontSize:13, lineHeight:1.7, color:'rgba(232,244,255,0.7)'}}>
+            Proves <strong style={{color:'var(--white)'}}>IDENTITY</strong> — "Who sent this?"
+          </div>
+          <div className="analogy" style={{marginTop:10}}>
+            <div className="analogy-icon">📬</div>
+            <div>A letter with a <strong>signature</strong>. You can verify who wrote it. If the signature is missing, anyone could have written it.</div>
+          </div>
+          <div style={{marginTop:10, fontFamily:'var(--mono)', fontSize:11, color:'var(--blue)'}}>
+            ✓ Prevents forgery<br/>✓ Proves origin<br/>⚠️ Doesn't hide content
+          </div>
+        </div>
+        <div className="card" style={{borderColor:'rgba(168,85,247,0.4)'}}>
+          <div className="card-title" style={{color:'var(--purple)'}}>🔒 ENCRYPTION</div>
+          <div style={{fontSize:13, lineHeight:1.7, color:'rgba(232,244,255,0.7)'}}>
+            Hides <strong style={{color:'var(--white)'}}>CONTENT</strong> — "What's inside?"
+          </div>
+          <div className="analogy" style={{marginTop:10}}>
+            <div className="analogy-icon">📦</div>
+            <div>A locked <strong>box</strong>. Only someone with the key can read the contents. But you can still pick up and throw the box around.</div>
+          </div>
+          <div style={{marginTop:10, fontFamily:'var(--mono)', fontSize:11, color:'var(--purple)'}}>
+            ✓ Hides content<br/>⚠️ Doesn't prove identity<br/>⚠️ Doesn't prevent injection
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{borderColor:'rgba(255,71,87,0.3)'}}>
+        <div className="card-title" style={{color:'var(--red)'}}>💥 WPA2 Protects Data, Not Control</div>
+        <div style={{fontSize:14, lineHeight:1.7, color:'rgba(232,244,255,0.8)'}}>
+          WPA2 encrypts <strong style={{color:'var(--purple)'}}>data frames</strong> using your Wi-Fi password. Your web browsing, passwords, messages — all encrypted.
+          <br/><br/>
+          But <strong style={{color:'var(--red)'}}>management frames</strong> (like deauthentication) are <strong style={{color:'var(--red)'}}>outside the scope of WPA2 encryption</strong>.
+          <br/><br/>
+          Analogy: <em style={{color:'var(--yellow)'}}>Your house has a strong lock on the door (encryption), but anyone can ring the doorbell and shout "EMERGENCY, EVACUATE!" through it (deauth). The doorbell isn't protected.</em>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--yellow)'}}>🎯 "Is This Protected?" Challenge</div>
+        <div style={{fontSize:12, color:'var(--dim)', marginBottom:12, fontFamily:'var(--mono)'}}>Click each frame — identify if it's encrypted AND authenticated</div>
+        <div style={{display:'flex', flexDirection:'column', gap:6}}>
+          {items.map((item, i) => (
+            <div key={i} style={{display:'flex', alignItems:'center', gap:10, padding:'10px 14px', background:'var(--surface2)', borderRadius:8, cursor:'pointer', border:'1px solid var(--border)'}}
+              onClick={() => setChallenge(c => ({...c, [i]: !c[i]}))}>
+              <div style={{flex:1, fontFamily:'var(--mono)', fontSize:12}}>{item.frame}</div>
+              {challenge[i] && (
+                <>
+                  <span className={`badge ${item.encrypted ? 'b-green' : 'b-red'}`}>{item.encrypted ? '🔒 ENC' : '🔓 PLAIN'}</span>
+                  <span className={`badge ${item.auth ? 'b-cyan' : 'b-orange'}`}>{item.auth ? '✓ AUTH' : '✗ UNAUTH'}</span>
+                </>
+              )}
+              {!challenge[i] && <span style={{fontFamily:'var(--mono)', fontSize:11, color:'var(--dim)'}}>← click to reveal</span>}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <NavFooter current={6} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 7 — WPA/WPA2 4-Way Handshake
+// ============================================================
+function Mod7({ onNext, onPrev }) {
+  const [step, setStep] = useState(-1);
+  const hsSteps = [
+    {from:'AP', to:'Client', msg:'ANonce (random number)', color:'var(--cyan)', desc:'AP generates a random number (ANonce) and sends it to the client. The client now has what it needs to start computing the session key.'},
+    {from:'Client', to:'AP', msg:'SNonce + MIC', color:'var(--blue)', desc:'Client generates its own random number (SNonce), computes a session key (PTK) from: Password + SSID + ANonce + SNonce + MACs, then sends SNonce with a Message Integrity Code (MIC) proving it knows the password.'},
+    {from:'AP', to:'Client', msg:'GTK + MIC', color:'var(--purple)', desc:'AP has enough info to compute the same PTK, verifies the MIC, generates the Group Temporal Key (GTK), encrypts it with PTK and sends it. Both sides now have the same keys.'},
+    {from:'Client', to:'AP', msg:'ACK', color:'var(--green)', desc:'Client installs the keys and sends final ACK. ✅ Both sides now have identical encryption keys derived from the password — without ever transmitting the password!'},
+  ];
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 07 — Key Exchange</div>
+      <div className="mod-title" style={{color:'var(--purple)'}}>WPA2 <span style={{color:'var(--white)'}}>4-Way Handshake</span></div>
+      <div className="mod-desc">The handshake is ingenious — both sides prove they know the password without ever sending it. But attackers can capture it and attack it offline.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--purple)'}}>🔐 Handshake Visualization</div>
+        <div style={{display:'flex', gap:8, marginBottom:14}}>
+          <button className="btn btn-outline" onClick={() => setStep(s => Math.min(s+1, hsSteps.length-1))}>Next Step →</button>
+          <button className="btn btn-outline" onClick={() => setStep(-1)}>Reset</button>
+        </div>
+
+        <div style={{display:'flex', justifyContent:'space-between', marginBottom:20, padding:'0 20px'}}>
+          <div className="device">
+            <div className="device-icon" style={{borderColor:'var(--cyan)'}}>📡</div>
+            <div className="device-label" style={{color:'var(--cyan)'}}>ACCESS POINT</div>
+          </div>
+          <div className="device">
+            <div className="device-icon" style={{borderColor:'var(--blue)'}}>💻</div>
+            <div className="device-label" style={{color:'var(--blue)'}}>CLIENT</div>
+          </div>
+        </div>
+
+        {hsSteps.map((s, i) => (
+          <div key={i} style={{
+            display:'flex', justifyContent: s.from === 'AP' ? 'flex-start' : 'flex-end',
+            marginBottom: 8,
+          }}>
+            <div style={{
+              padding:'8px 14px', borderRadius:8, fontFamily:'var(--mono)', fontSize:12,
+              background: step >= i ? `${s.color}20` : 'var(--surface2)',
+              border:`1px solid ${step >= i ? s.color : 'var(--border)'}`,
+              color: step >= i ? s.color : 'var(--dim)',
+              maxWidth:'60%',
+              transition:'all 0.3s'
+            }}>
+              {s.from} → {s.to}: {s.msg}
+            </div>
+          </div>
+        ))}
+
+        {step >= 0 && (
+          <div className="infobox ib-cyan show" style={{borderColor: hsSteps[step].color + '60'}}>
+            <strong style={{color: hsSteps[step].color}}>Step {step+1}:</strong> {hsSteps[step].desc}
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{borderColor:'rgba(255,71,87,0.3)'}}>
+        <div className="card-title" style={{color:'var(--red)'}}>🎯 WHY Attackers Target the Handshake</div>
+        <div style={{fontSize:14, lineHeight:1.7, color:'rgba(232,244,255,0.8)'}}>
+          The handshake contains a <strong style={{color:'var(--yellow)'}}>verifiable proof</strong> of the password. An attacker who captures all 4 messages can:
+          <br/><br/>
+          1. <strong>Try password guesses offline</strong> — "If the password is 'hello123', does the computed MIC match?"<br/>
+          2. <strong>No connection to the network needed</strong> — pure offline computation<br/>
+          3. <strong>Limited only by computational speed</strong> — can try millions of guesses per second
+          <br/><br/>
+          <span style={{fontFamily:'var(--mono)', color:'var(--red)', fontSize:12}}>This is why triggering a reconnection (via deauth) is so valuable — it forces a new handshake capture.</span>
+        </div>
+      </div>
+
+      <Quiz q="Why is the 4-way handshake valuable to an attacker?"
+        opts={["It reveals the password directly", "It can be captured and used to test password guesses offline", "It tells the attacker the network's IP range", "It gives access to the router's admin panel"]}
+        correctIdx={1}
+        explanation="The handshake contains a verifiable hash derived from the password. An attacker can capture it passively, then run offline dictionary/brute-force attacks without ever reconnecting to the network."
+      />
+
+      <NavFooter current={7} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 8 — The Design Flaw
+// ============================================================
+function Mod8({ onNext, onPrev }) {
+  const [mode, setMode] = useState('real');
+  const [msg, setMsg] = useState(null);
+
+  const messages = [
+    {id:1, from:'AA:BB:CC:DD:EE:FF (AP)', type:'Beacon', real:true},
+    {id:2, from:'11:22:33:44:55:66 (Client)', type:'Data', real:true},
+    {id:3, from:'AA:BB:CC:DD:EE:FF (looks like AP)', type:'Deauth', real:false, note:'FORGED — attacker used AP\'s BSSID as source. Client cannot tell the difference.'},
+    {id:4, from:'AA:BB:CC:DD:EE:FF (AP)', type:'Beacon', real:true},
+    {id:5, from:'ATTACKER:MAC:ADDRESS', type:'Deauth (broadcast)', real:false, note:'Broadcast deauth — kicks ALL clients simultaneously.'},
+  ];
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 08 — Design Flaw</div>
+      <div className="mod-title" style={{color:'var(--red)'}}>The <span style={{color:'var(--white)'}}>Design Flaw</span></div>
+      <div className="mod-desc">This is the turning point. The flaw isn't a bug someone introduced — it's an architectural assumption made in the original 802.11 design.</div>
+
+      <div className="card" style={{borderColor:'rgba(255,71,87,0.3)'}}>
+        <div className="card-title" style={{color:'var(--red)'}}>🧠 The Trust Model</div>
+        <div style={{background:'#020508', borderRadius:8, padding:20, fontFamily:'var(--mono)', fontSize:13, lineHeight:2}}>
+          <div style={{color:'var(--dim)'}}>// Original 802.11 Trust Logic</div>
+          <div><span style={{color:'var(--purple)'}}>if</span> <span style={{color:'var(--yellow)'}}>(frame.type === "DEAUTH")</span> {'{'}</div>
+          <div style={{paddingLeft:20}}><span style={{color:'var(--dim)'}}>// Is this frame authenticated? </span><span style={{color:'var(--red)'}}>NO</span></div>
+          <div style={{paddingLeft:20}}><span style={{color:'var(--dim)'}}>// Is the source verified? </span><span style={{color:'var(--red)'}}>NO</span></div>
+          <div style={{paddingLeft:20}}><span style={{color:'var(--dim)'}}>// Does it look valid? </span><span style={{color:'var(--green)'}}>YES</span></div>
+          <div style={{paddingLeft:20}}><span style={{color:'var(--cyan)'}}>client.disconnect</span><span style={{color:'var(--white)'}}>();</span> <span style={{color:'var(--dim)'}}>// Trust and obey</span></div>
+          <div>{'}'}</div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--orange)'}}>📡 Frame Inspector — Real vs Fake?</div>
+        <div style={{fontSize:12, color:'var(--dim)', marginBottom:12, fontFamily:'var(--mono)'}}>Intercept frames from the air. Can you tell which are real?</div>
+
+        <div style={{display:'flex', flexDirection:'column', gap:6}}>
+          {messages.map(m => (
+            <div key={m.id} style={{
+              display:'flex', alignItems:'center', justifyContent:'space-between',
+              padding:'10px 14px', borderRadius:8, background:'var(--surface2)',
+              border:`1px solid ${msg?.id === m.id ? (m.real ? 'var(--green)' : 'var(--red)') : 'var(--border)'}`,
+              cursor:'pointer', transition:'all 0.2s'
+            }} onClick={() => setMsg(m)}>
+              <div style={{fontFamily:'var(--mono)', fontSize:11}}>
+                <span style={{color:'var(--dim)'}}>FROM: </span><span style={{color:'var(--cyan)'}}>{m.from}</span>
+                &nbsp;&nbsp;<span style={{color:'var(--dim)'}}>TYPE: </span>
+                <span style={{color: m.type.includes('Deauth') ? 'var(--red)' : 'var(--green)'}}>{m.type}</span>
+              </div>
+              {msg?.id === m.id && (
+                <span className={`badge ${m.real ? 'b-green' : 'b-red'}`}>{m.real ? '✓ REAL' : '⚠ FORGED'}</span>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {msg && !msg.real && (
+          <div className="infobox ib-red show" style={{marginTop:10}}>
+            <strong>⚠️ FORGED FRAME DETECTED (by us, with knowledge)</strong><br/><br/>
+            {msg.note}<br/><br/>
+            <strong>But the client device has NO way to detect this forgery.</strong> The frame follows valid 802.11 format. The client simply executes: "Disconnect."
+          </div>
+        )}
+      </div>
+
+      <NavFooter current={8} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 9 — Hardware Reality
+// ============================================================
+function Mod9({ onNext, onPrev }) {
+  const [cardType, setCardType] = useState('internal');
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 09 — Hardware Reality</div>
+      <div className="mod-title" style={{color:'var(--yellow)'}}>Hardware <span style={{color:'var(--white)'}}>Constraints</span></div>
+      <div className="mod-desc">This is where theory meets practical reality. Understanding hardware limitations prevents confusion and explains why "just use a VM" doesn't work for Wi-Fi pentesting.</div>
+
+      <div className="card" style={{borderColor:'rgba(255,71,87,0.3)'}}>
+        <div className="card-title" style={{color:'var(--red)'}}>🖥️ Why VMs Cannot Do Wi-Fi Pentesting</div>
+        <div style={{fontSize:14, lineHeight:1.7, color:'rgba(232,244,255,0.8)'}}>
+          When you run Kali Linux in VirtualBox or VMware, the VM gets a <strong style={{color:'var(--yellow)'}}>virtualized view</strong> of your hardware. Your laptop's internal Wi-Fi card is managed by the <strong style={{color:'var(--orange)'}}>host OS</strong> (Windows/macOS), not the VM.
+          <br/><br/>
+          The VM sees a "wireless adapter" but it's really just a virtual bridge to your host's connection — <strong style={{color:'var(--red)'}}>you cannot control the radio chip directly</strong>.
+        </div>
+        <div className="codeblock" style={{marginTop:12}}>
+          <span className="c-d">// VM sees this:</span><br/>
+          <span className="c-y">eth0</span><span className="c-d">  →  Virtual Ethernet (NAT'd through host)</span><br/>
+          <span className="c-r">wlan0</span><span className="c-d">  →  ❌ NOT your real Wi-Fi card (or very limited)</span><br/>
+          <br/>
+          <span className="c-d">// To do Wi-Fi pentesting, you need:</span><br/>
+          <span className="c-g">USB Wi-Fi adapter</span><span className="c-d">  →  Passed through directly to VM</span><br/>
+          <span className="c-g">Monitor mode support</span><span className="c-d">  →  chipset must support it</span><br/>
+          <span className="c-g">Injection support</span><span className="c-d">  →  chipset must support frame injection</span>
+        </div>
+      </div>
+
+      <div className="two-col">
+        <div className={`hw-card ${cardType === 'internal' ? 'limited' : 'capable'}`} onClick={() => setCardType('internal')}>
+          <div className="hw-icon">💻</div>
+          <div className="hw-name">Internal Wi-Fi Card</div>
+          <div className="hw-cap">Built into laptop motherboard</div>
+          <div className="hw-feat">
+            {[['Managed Mode','green'],['Internet Browsing','green'],['Normal Connectivity','green'],['Monitor Mode','red'],['Packet Injection','red'],['VM Passthrough','red']].map(([f,c]) => (
+              <div key={f} className="hw-feat-item">
+                <span style={{color:`var(--${c})`}}>{c === 'green' ? '✓' : '✗'}</span>
+                <span style={{color: c === 'green' ? 'var(--dim)' : 'var(--red)', fontFamily:'var(--mono)', fontSize:11}}>{f}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className={`hw-card ${cardType === 'usb' ? 'capable' : 'limited'}`} onClick={() => setCardType('usb')}>
+          <div className="hw-icon">🔌</div>
+          <div className="hw-name">External USB Adapter</div>
+          <div className="hw-cap">e.g., Alfa AWUS036ACH</div>
+          <div className="hw-feat">
+            {[['Managed Mode','green'],['Monitor Mode','green'],['Packet Injection','green'],['VM USB Passthrough','green'],['Portable','green'],['Separate hardware','green']].map(([f,c]) => (
+              <div key={f} className="hw-feat-item">
+                <span style={{color:`var(--${c})`}}>{c === 'green' ? '✓' : '✗'}</span>
+                <span style={{color: c === 'green' ? 'var(--dim)' : 'var(--red)', fontFamily:'var(--mono)', fontSize:11}}>{f}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--yellow)'}}>⚠️ Compatible Chipsets</div>
+        <div style={{fontSize:13, color:'rgba(232,244,255,0.7)', lineHeight:1.7}}>
+          Not all USB adapters support monitor mode and injection. Key chipsets known to work:
+        </div>
+        <div style={{display:'flex', flexWrap:'wrap', gap:6, marginTop:10}}>
+          {['Atheros AR9271','Ralink RT3070','Ralink RT3572','Realtek RTL8812AU','Mediatek MT7612U'].map(c => (
+            <span key={c} className="badge b-green">{c}</span>
+          ))}
+        </div>
+      </div>
+
+      <NavFooter current={9} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 10 — Managed vs Monitor Mode
+// ============================================================
+function Mod10({ onNext, onPrev }) {
+  const [monMode, setMonMode] = useState(false);
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 10 — Radio Modes</div>
+      <div className="mod-title" style={{color:'var(--cyan)'}}>Managed vs <span style={{color:'var(--white)'}}>Monitor Mode</span></div>
+      <div className="mod-desc">Your Wi-Fi card can operate in different modes. The mode fundamentally changes what you can see and do on the wireless medium.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--cyan)'}}>🔄 Mode Switch</div>
+        <Toggle label={monMode ? "MONITOR MODE — Full Visibility" : "MANAGED MODE — Connected Only"} value={monMode} onChange={setMonMode} onColor="var(--orange)" />
+
+        <div style={{marginTop:16, transition:'all 0.3s'}}>
+          {!monMode ? (
+            <div>
+              <div className="canvas-area">
+                <div style={{position:'absolute', inset:0, display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:8}}>
+                  <div style={{display:'flex', alignItems:'center', gap:40}}>
+                    <div className="device">
+                      <div className="device-icon" style={{borderColor:'var(--cyan)'}}>💻</div>
+                      <div className="device-label">YOUR CARD</div>
+                    </div>
+                    <div style={{display:'flex', flexDirection:'column', gap:4}}>
+                      <div style={{fontFamily:'var(--mono)', fontSize:10, color:'var(--cyan)'}}>↔ Your data only</div>
+                      <div style={{width:120, height:2, background:'var(--cyan)'}}/>
+                    </div>
+                    <div className="device">
+                      <div className="device-icon" style={{borderColor:'var(--cyan)'}}>📡</div>
+                      <div className="device-label">YOUR AP</div>
+                    </div>
+                  </div>
+                  <div style={{fontFamily:'var(--mono)', fontSize:11, color:'var(--dim)', marginTop:12, textAlign:'center'}}>
+                    Other APs and clients: INVISIBLE<br/>Cannot capture foreign traffic
+                  </div>
+                </div>
+              </div>
+              <div className="codeblock">
+                <span className="c-d">Mode: MANAGED</span><br/>
+                <span className="c-g">Connected to: HomeNetwork (192.168.1.100)</span><br/>
+                <span className="c-d">Can see: Only traffic to/from YOUR association</span><br/>
+                <span className="c-r">Cannot: Capture other networks' frames</span><br/>
+                <span className="c-r">Cannot: Inject arbitrary frames</span>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div className="canvas-area" style={{borderColor:'var(--orange)'}}>
+                <div style={{position:'absolute', inset:0, padding:16, display:'flex', alignItems:'center', justifyContent:'space-around'}}>
+                  <div className="device">
+                    <div className="device-icon" style={{borderColor:'var(--orange)'}}>
+                      <span>👁️</span>
+                      <div className="signal-ring" style={{borderColor:'var(--orange)'}}/>
+                      <div className="signal-ring" style={{borderColor:'var(--orange)', animationDelay:'0.5s'}}/>
+                    </div>
+                    <div className="device-label" style={{color:'var(--orange)'}}>MONITOR</div>
+                  </div>
+                  <div style={{display:'flex', flexDirection:'column', gap:6}}>
+                    {['📡 AP-1 (Ch 6)','📡 AP-2 (Ch 11)','💻 Client A','💻 Client B','😈 Attacker'].map((l,i) => (
+                      <div key={i} style={{fontFamily:'var(--mono)', fontSize:10, color:l.includes('Attacker') ? 'var(--red)' : 'var(--green)', animation:`fadeIn 0.3s ${i*0.1}s both`}}>→ {l}</div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="codeblock">
+                <span className="c-o">Mode: MONITOR</span><br/>
+                <span className="c-g">No association required</span><br/>
+                <span className="c-g">Can see: ALL frames on current channel</span><br/>
+                <span className="c-g">Can capture: Management, Control, Data (encrypted)</span><br/>
+                <span className="c-g">Can inject: Arbitrary frames into the air</span><br/>
+                <span className="c-y">Channel hopping: Scanning all channels automatically</span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Quiz q="In managed mode, can you capture the WPA2 handshake of neighboring devices?"
+        opts={["Yes, if you know the password", "No — you only receive frames directed to your own device/AP", "Yes, all Wi-Fi traffic is visible in managed mode", "Yes, with special software"]}
+        correctIdx={1}
+        explanation="In managed mode, your card filters to only process frames from your associated AP. Monitor mode removes this filter — the raw radio receiver captures everything on the channel."
+      />
+
+      <NavFooter current={10} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 11 — Tool Mental Model
+// ============================================================
+function Mod11({ onNext, onPrev }) {
+  const tools = [
+    {name:'airmon-ng', icon:'📻', role:'Monitor Mode Enabler', color:'var(--cyan)', stage:'SETUP', desc:'Puts your Wi-Fi adapter into monitor mode. No monitor mode = no observation or injection.'},
+    {name:'airodump-ng', icon:'👁️', role:'Passive Observer', color:'var(--blue)', stage:'DISCOVER', desc:'Listens passively on channels, capturing and displaying all visible networks (SSIDs, BSSIDs, clients, signal strength, channels). The reconnaissance tool.'},
+    {name:'aireplay-ng', icon:'📡', role:'Frame Injector', color:'var(--red)', stage:'ATTACK', desc:'Injects crafted frames into the air. Can send deauthentication frames, fake beacons, and more.'},
+    {name:'aircrack-ng', icon:'🔓', role:'Offline Cracker', color:'var(--yellow)', stage:'CRACK', desc:'Takes a captured handshake file + wordlist and tests password guesses offline. Purely computational — no Wi-Fi activity.'},
+    {name:'wifite', icon:'🤖', role:'Automation Engine', color:'var(--green)', stage:'AUTO', desc:'Orchestrates all the above tools automatically. Point it at a target and it runs the full workflow internally.'},
+  ];
+
+  const stages = ['SETUP', 'DISCOVER', 'ATTACK', 'CRACK'];
+  const [slots, setSlots] = useState({});
+  const [dragging, setDragging] = useState(null);
+
+  function dropOnStage(stage) {
+    if (!dragging) return;
+    if (tools.find(t => t.name === dragging)?.stage === stage) {
+      setSlots(s => ({...s, [stage]: dragging}));
+      toast(`✅ ${dragging} → ${stage} correct!`, 'ok');
+    } else {
+      toast('❌ Wrong stage for this tool', 'err');
+    }
+    setDragging(null);
+  }
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 11 — Tool Roles</div>
+      <div className="mod-title" style={{color:'var(--green)'}}>Tool <span style={{color:'var(--white)'}}>Mental Model</span></div>
+      <div className="mod-desc">Every tool has a specific role in the workflow. Understanding the role matters more than knowing the commands. No commands shown here.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--green)'}}>🧰 Tools & Their Roles</div>
+        <div style={{display:'flex', flexDirection:'column', gap:8}}>
+          {tools.map(tool => (
+            <div key={tool.name} className="tool-card"
+              draggable onDragStart={() => setDragging(tool.name)}
+              style={{borderColor: tool.color + '60', cursor:'grab'}}>
+              <div style={{display:'flex', alignItems:'center', gap:10, marginBottom:6}}>
+                <span style={{fontSize:20}}>{tool.icon}</span>
+                <div>
+                  <div className="tool-name" style={{color:tool.color}}>{tool.name}</div>
+                  <div className="tool-role">{tool.role} &nbsp; <span className={`badge b-${tool.color.includes('cyan') ? 'cyan' : tool.color.includes('blue') ? 'cyan' : tool.color.includes('red') ? 'red' : tool.color.includes('yellow') ? 'yellow' : 'green'}`}>{tool.stage}</span></div>
+                </div>
+              </div>
+              <div style={{fontSize:12, color:'var(--dim)', lineHeight:1.5}}>{tool.desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--yellow)'}}>🎯 Drag Tools to Their Stage</div>
+        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:10}}>
+          {stages.map(stage => (
+            <div key={stage} className={`stage-slot ${slots[stage] ? 'filled' : ''}`}
+              onDragOver={e => e.preventDefault()} onDrop={() => dropOnStage(stage)}>
+              {slots[stage] ? (
+                <div style={{textAlign:'center'}}>
+                  <div style={{fontFamily:'var(--mono)', fontSize:12, color:'var(--green)'}}>{slots[stage]}</div>
+                  <div style={{fontSize:10, color:'var(--dim)'}}>{stage}</div>
+                </div>
+              ) : (
+                <div>Drop tool for: <strong>{stage}</strong></div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div style={{marginTop:8, fontSize:11, color:'var(--dim)', fontFamily:'var(--mono)'}}>
+          Drag a tool card above and drop it into the correct stage.
+        </div>
+      </div>
+
+      <NavFooter current={11} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 12 — Deauth Attack
+// ============================================================
+function Mod12({ onNext, onPrev }) {
+  const [phase, setPhase] = useState('idle');
+  const [clientState, setClientState] = useState('connected');
+
+  function runAttack() {
+    setPhase('forging');
+    setClientState('connected');
+    setTimeout(() => {
+      setPhase('injecting');
+      setTimeout(() => {
+        setPhase('hit');
+        setClientState('disconnected');
+        setTimeout(() => {
+          setPhase('reconnect');
+          setTimeout(() => {
+            setClientState('reconnecting');
+            setTimeout(() => {
+              setClientState('handshake');
+              setPhase('captured');
+            }, 1500);
+          }, 500);
+        }, 1000);
+      }, 1200);
+    }, 1000);
+  }
+
+  const phaseInfo = {
+    idle: null,
+    forging: {color:'var(--yellow)', text:'⚙️ Attacker crafts a Deauth frame: Source MAC = AP\'s BSSID (forged), Destination = Client MAC, Reason Code = 3 (Leaving BSS)'},
+    injecting: {color:'var(--orange)', text:'📡 Frame injected into air. Client receives it — cannot verify authenticity.'},
+    hit: {color:'var(--red)', text:'💥 Client disconnects immediately. The connection is severed.'},
+    reconnect: {color:'var(--yellow)', text:'🔄 Client\'s auto-reconnect logic activates. It will try to rejoin "HomeNetwork"...'},
+    captured: {color:'var(--green)', text:'🎯 Client reconnects → performs 4-way handshake → ATTACKER CAPTURES THE HANDSHAKE. Goal achieved.'},
+  };
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 12 — The Attack</div>
+      <div className="mod-title" style={{color:'var(--red)'}}>Deauthentication <span style={{color:'var(--white)'}}>Attack</span></div>
+      <div className="mod-desc">Now everything comes together. The attack is simple in concept: forge a control message that the victim has no way to reject.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--red)'}}>🎬 Attack Simulation</div>
+        <div style={{marginBottom:14}}>
+          <button className="btn btn-red" onClick={runAttack} disabled={phase !== 'idle' && phase !== 'captured'}>
+            {phase === 'idle' ? '▶ RUN ATTACK SIMULATION' : phase === 'captured' ? '↺ RUN AGAIN' : '⏳ RUNNING...'}
+          </button>
+          {phase === 'captured' && <button className="btn btn-outline" style={{marginLeft:8}} onClick={() => {setPhase('idle'); setClientState('connected');}}>RESET</button>}
+        </div>
+
+        <div className="canvas-area" style={{height:240, borderColor: phase === 'hit' || phase === 'injecting' ? 'var(--red)' : 'var(--border)'}}>
+          <div style={{position:'absolute', inset:0, display:'flex', alignItems:'center', justifyContent:'space-between', padding:'0 30px'}}>
+            {/* AP */}
+            <div className="device">
+              <div className="device-icon" style={{borderColor:'var(--cyan)'}}>
+                <span>📡</span>
+                {phase === 'idle' || phase === 'captured' ? <><div className="signal-ring"/><div className="signal-ring" style={{animationDelay:'0.5s'}}/></> : null}
+              </div>
+              <div className="device-label" style={{color:'var(--cyan)'}}>REAL AP</div>
+              <div style={{fontFamily:'var(--mono)', fontSize:9, color:'var(--dim)'}}>AA:BB:CC:DD:EE:FF</div>
+            </div>
+
+            {/* Attacker */}
+            <div className="device" style={{position:'absolute', top:20, left:'50%', transform:'translateX(-50%)'}}>
+              <div className="device-icon" style={{borderColor: phase !== 'idle' ? 'var(--red)' : 'var(--border)', boxShadow: phase !== 'idle' ? '0 0 16px rgba(255,71,87,0.4)' : 'none'}}>
+                <span>😈</span>
+                {(phase === 'injecting' || phase === 'forging') && <><div className="signal-ring" style={{borderColor:'var(--red)'}}/><div className="signal-ring" style={{borderColor:'var(--red)', animationDelay:'0.5s'}}/></>}
+              </div>
+              <div className="device-label" style={{color:'var(--red)'}}>ATTACKER</div>
+              {(phase === 'forging' || phase === 'injecting') && (
+                <div style={{fontFamily:'var(--mono)', fontSize:9, color:'var(--yellow)', marginTop:2, textAlign:'center'}}>
+                  Sending DEAUTH<br/>from AA:BB:CC:DD:EE:FF
+                </div>
+              )}
+            </div>
+
+            {/* Client */}
+            <div className="device">
+              <div className="device-icon" style={{borderColor:
+                clientState === 'connected' ? 'var(--green)' :
+                clientState === 'disconnected' ? 'var(--red)' :
+                clientState === 'reconnecting' ? 'var(--yellow)' : 'var(--purple)'}}>
+                <span>💻</span>
+              </div>
+              <div className="device-label" style={{color:
+                clientState === 'connected' ? 'var(--green)' :
+                clientState === 'disconnected' ? 'var(--red)' :
+                clientState === 'reconnecting' ? 'var(--yellow)' : 'var(--purple)'}}>
+                {clientState === 'connected' ? '✓ CONNECTED' :
+                 clientState === 'disconnected' ? '✗ KICKED' :
+                 clientState === 'reconnecting' ? '🔄 RECONNECTING' : '🔐 HANDSHAKE'}
+              </div>
+            </div>
+          </div>
+
+          {/* Frame label during inject */}
+          {phase === 'injecting' && (
+            <div style={{position:'absolute', bottom:20, left:'50%', transform:'translateX(-50%)',
+              fontFamily:'var(--mono)', fontSize:11, color:'var(--red)',
+              background:'rgba(255,71,87,0.1)', border:'1px solid var(--red)', padding:'4px 12px', borderRadius:6}}>
+              DEAUTH FRAME → CLIENT
+            </div>
+          )}
+          {phase === 'captured' && (
+            <div style={{position:'absolute', bottom:20, left:'50%', transform:'translateX(-50%)',
+              fontFamily:'var(--mono)', fontSize:11, color:'var(--green)',
+              background:'rgba(0,255,136,0.1)', border:'1px solid var(--green)', padding:'4px 12px', borderRadius:6}}>
+              🎯 HANDSHAKE CAPTURED
+            </div>
+          )}
+        </div>
+
+        {phase !== 'idle' && phaseInfo[phase] && (
+          <div className="infobox ib-orange show" style={{borderColor: phaseInfo[phase].color + '60', marginTop:10}}>
+            <span style={{color: phaseInfo[phase].color}}>{phaseInfo[phase].text}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--orange)'}}>📦 The Forged Frame</div>
+        <div className="frame-box">
+          <div className="frame-field ff-type">TYPE<br/>DEAUTH</div>
+          <div className="frame-field ff-src">SRC<br/><span style={{fontSize:9}}>AA:BB:CC:DD:EE:FF</span></div>
+          <div className="frame-field ff-dst">DST<br/><span style={{fontSize:9}}>TARGET:MAC</span></div>
+          <div className="frame-field ff-body">REASON<br/>Code 3</div>
+          <div className="frame-field" style={{borderColor:'var(--red-d)', background:'rgba(255,71,87,0.08)', color:'var(--red)', minWidth:60, padding:'8px 10px', textAlign:'center', borderRadius:4, border:'1px solid'}}>
+            🔓<br/>UNAUTH
+          </div>
+        </div>
+        <div style={{fontSize:12, color:'var(--dim)', marginTop:8, fontFamily:'var(--mono)'}}>
+          Note: Source MAC is spoofed to look exactly like the real AP. The client cannot distinguish this from a legitimate disconnect.
+        </div>
+      </div>
+
+      <NavFooter current={12} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 13 — Full Attack Workflow
+// ============================================================
+function Mod13({ onNext, onPrev }) {
+  const [activeStep, setActiveStep] = useState(-1);
+  const [decisions, setDecisions] = useState({});
+
+  const steps = [
+    {n:1, icon:'📻', title:'Enable Monitor Mode', sub:'Adapter enters passive observation mode', color:'var(--cyan)',
+      detail:'The USB adapter is switched from managed to monitor mode. It now receives ALL frames on the channel — not just those addressed to it. Channel hopping begins automatically.',
+      decision: {q:'What does monitor mode allow that managed mode doesn\'t?', opts:['Faster internet speed', 'Seeing ALL frames on the channel, not just your own', 'Connecting to multiple APs'], correct:1}},
+    {n:2, icon:'👁️', title:'Observe Networks', sub:'Passive scan: SSID, BSSID, clients, channels', color:'var(--blue)',
+      detail:'The observer tool scans all channels, displaying every detected AP (SSID, BSSID, power, channel, encryption) and associated clients with their MAC addresses.',
+      decision: {q:'Why do we need to capture the BSSID specifically?', opts:['It\'s prettier than SSID', 'BSSID uniquely identifies the target AP hardware for precise targeting', 'BSSID is the IP address'], correct:1}},
+    {n:3, icon:'🎯', title:'Select Target', sub:'Identify AP + associated clients', color:'var(--purple)',
+      detail:'Attacker identifies target AP (BSSID, channel) and at least one connected client (MAC). Lock channel to target\'s channel to capture all relevant traffic.',
+      decision: {q:'Why target a specific client instead of broadcasting?', opts:['Faster attack', 'More targeted and harder to detect; broadcast would kick everyone', 'Only works with specific clients'], correct:1}},
+    {n:4, icon:'💥', title:'Inject Deauth', sub:'Forged frame forces disconnection', color:'var(--red)',
+      detail:'A deauthentication frame is crafted with Source MAC = target AP\'s BSSID, Destination = client\'s MAC, Reason code = 3. Multiple frames sent for reliability.',
+      decision: null},
+    {n:5, icon:'🔄', title:'Client Disconnects', sub:'Auto-reconnect triggers', color:'var(--orange)',
+      detail:'Client receives deauth, drops connection. OS auto-reconnect logic immediately begins searching for the network again.',
+      decision: null},
+    {n:6, icon:'🤝', title:'Reconnect + Handshake', sub:'4-way handshake occurs during rejoin', color:'var(--yellow)',
+      detail:'Client finds the AP again and performs full 4-way WPA2 handshake. Observer tool running in background captures all 4 handshake packets.',
+      decision: null},
+    {n:7, icon:'💾', title:'Handshake Captured', sub:'EAPOL packets saved to file', color:'var(--green)',
+      detail:'The capture file (.cap) now contains the 4-way handshake. This is the prize. No more Wi-Fi activity needed.',
+      decision: null},
+    {n:8, icon:'🔓', title:'Offline Password Attack', sub:'Dictionary/brute-force against handshake', color:'var(--purple)',
+      detail:'The cracking tool takes the capture file + wordlist. For each candidate password: compute hash, compare to captured MIC. If match: password found. Completely offline.',
+      decision: {q:'Why is offline cracking powerful?', opts:['It\'s faster online', 'No network activity — unlimited guesses with no lockouts, limited only by CPU/GPU speed', 'It requires less hardware'], correct:1}},
+  ];
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 13 — Full Workflow</div>
+      <div className="mod-title" style={{color:'var(--orange)'}}>Attack <span style={{color:'var(--white)'}}>Workflow</span></div>
+      <div className="mod-desc">The complete attack chain, step by step. Each step builds logically on the last. Click each step to understand the attacker's reasoning.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--orange)'}}>⚡ Attack Chain — Click Steps</div>
+        {steps.map((s, i) => (
+          <div key={i} className={`attack-step ${activeStep === i ? 'active-step' : activeStep > i ? 'done-step' : ''}`}
+            onClick={() => setActiveStep(activeStep === i ? -1 : i)}>
+            <div className="step-num" style={{background: activeStep >= i ? s.color + '40' : 'var(--border)', color: activeStep >= i ? s.color : 'var(--dim)'}}>
+              {s.n}
+            </div>
+            <div className="step-content">
+              <div className="step-title">{s.icon} {s.title}</div>
+              <div className="step-sub">{s.sub}</div>
+              {activeStep === i && (
+                <div>
+                  <div style={{fontSize:13, color:'rgba(232,244,255,0.75)', marginTop:8, lineHeight:1.6}}>{s.detail}</div>
+                  {s.decision && (
+                    <div style={{marginTop:12}}>
+                      <div style={{fontFamily:'var(--mono)', fontSize:11, color:'var(--yellow)', marginBottom:8}}>🧠 ATTACKER THINKS:</div>
+                      <div style={{display:'flex', flexDirection:'column', gap:5}}>
+                        {s.decision.opts.map((o, oi) => (
+                          <button key={oi} className="quiz-opt"
+                            style={{borderColor: decisions[i] === oi ? (oi === s.decision.correct ? 'var(--green)' : 'var(--red)') : 'var(--border)'}}
+                            onClick={(e) => { e.stopPropagation(); setDecisions(d => ({...d, [i]: oi})); if(oi === s.decision.correct) toast('✅ Correct thinking!','ok'); else toast('❌ Think again','err'); }}>
+                            {o}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <NavFooter current={13} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 14 — Handshake Cracking
+// ============================================================
+function Mod14({ onNext, onPrev }) {
+  const [guess, setGuess] = useState('');
+  const [history, setHistory] = useState([]);
+  const [found, setFound] = useState(false);
+  const TARGET = 'sunshine';
+  const words = ['password','123456','qwerty','admin','sunshine','letmein','welcome','monkey','dragon'];
+  const [autoGuess, setAutoGuess] = useState(false);
+  const agRef = useRef(null);
+
+  function tryGuess(g = guess) {
+    if (found) return;
+    const match = g === TARGET;
+    const entry = {word: g, match, time: Date.now()};
+    setHistory(h => [...h.slice(-6), entry]);
+    if (match) { setFound(true); toast('🔓 Password found: sunshine!', 'ok'); setAutoGuess(false); }
+    setGuess('');
+  }
+
+  function startAuto() {
+    let i = 0;
+    setAutoGuess(true);
+    setHistory([]);
+    setFound(false);
+    agRef.current = setInterval(() => {
+      if (i >= words.length) { clearInterval(agRef.current); setAutoGuess(false); return; }
+      const w = words[i++];
+      const match = w === TARGET;
+      setHistory(h => [...h.slice(-6), {word:w, match, time:Date.now()}]);
+      if (match) { setFound(true); toast('🔓 Password cracked!', 'ok'); clearInterval(agRef.current); setAutoGuess(false); }
+    }, 600);
+  }
+
+  useEffect(() => () => clearInterval(agRef.current), []);
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 14 — Offline Cracking</div>
+      <div className="mod-title" style={{color:'var(--purple)'}}>Handshake <span style={{color:'var(--white)'}}>Cracking</span></div>
+      <div className="mod-desc">The handshake isn't the password — it's a verifiable fingerprint of the password. Cracking tests guesses against this fingerprint, offline.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--purple)'}}>🔐 How the Verification Works</div>
+        <div className="codeblock">
+          <span className="c-d">// Handshake contains: ANonce, SNonce, MIC</span><br/>
+          <span className="c-d">// MIC = HMAC-SHA1(PMK, ANonce + SNonce + MACs)</span><br/>
+          <br/>
+          <span className="c-d">// Attacker's offline loop:</span><br/>
+          <span className="c-p">for</span> <span className="c-y">each_guess</span> <span className="c-p">in</span> <span className="c-g">wordlist</span>:<br/>
+          <span style={{paddingLeft:20}}><span className="c-c">PMK</span> = <span className="c-y">PBKDF2</span>(guess, SSID, 4096)</span><br/>
+          <span style={{paddingLeft:20}}><span className="c-c">computed_MIC</span> = <span className="c-y">HMAC</span>(PMK, handshake_data)</span><br/>
+          <span style={{paddingLeft:20}}><span className="c-p">if</span> computed_MIC == captured_MIC:<br/></span>
+          <span style={{paddingLeft:40}}><span className="c-g">PASSWORD FOUND!</span> <span className="c-d">→ guess</span></span>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--yellow)'}}>🎯 Password Cracker Simulation</div>
+        <div style={{fontSize:12, color:'var(--dim)', marginBottom:12, fontFamily:'var(--mono)'}}>
+          Captured handshake from: <span style={{color:'var(--cyan)'}}>HomeNetwork</span> | Testing against wordlist...
+        </div>
+
+        <div style={{display:'flex', gap:8, marginBottom:12, flexWrap:'wrap'}}>
+          <button className="btn btn-outline" onClick={startAuto} disabled={autoGuess}>▶ AUTO WORDLIST ATTACK</button>
+          <button className="btn btn-outline" onClick={() => {setHistory([]); setFound(false);}}>↺ RESET</button>
+        </div>
+
+        <div style={{marginBottom:12, display:'flex', gap:8}}>
+          <input
+            value={guess} onChange={e => setGuess(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && tryGuess()}
+            placeholder="Type a password guess..."
+            style={{flex:1, background:'var(--bg2)', border:'1px solid var(--border)', color:'var(--white)', padding:'9px 14px', borderRadius:6, fontFamily:'var(--mono)', fontSize:12, outline:'none'}}
+          />
+          <button className="btn btn-cyan" onClick={() => tryGuess()}>TEST</button>
+        </div>
+
+        <div style={{background:'var(--bg2)', border:'1px solid var(--border)', borderRadius:8, padding:12, minHeight:140, fontFamily:'var(--mono)', fontSize:12}}>
+          {history.length === 0 && <div style={{color:'var(--dim)'}}>// Start attack to see results...</div>}
+          {history.map((h, i) => (
+            <div key={i} style={{padding:'3px 0', color: h.match ? 'var(--green)' : 'var(--red)', display:'flex', alignItems:'center', gap:10}}>
+              <span style={{color:'var(--dim)'}}>Testing:</span>
+              <span style={{minWidth:100}}>{h.word}</span>
+              <span>{h.match ? '✅ MATCH! PASSWORD FOUND' : '✗ no match'}</span>
+            </div>
+          ))}
+          {autoGuess && <div style={{color:'var(--yellow)'}}>⠋ Testing next word...</div>}
+        </div>
+
+        {found && (
+          <div className="infobox ib-green show" style={{marginTop:10}}>
+            🔓 <strong>Password cracked: "sunshine"</strong><br/><br/>
+            This was a dictionary word. A strong password like "xK$9@mP2!vL" would not appear in any wordlist and would require billions of years to brute-force at current speeds.
+          </div>
+        )}
+      </div>
+
+      <Quiz q="Why does password complexity matter against offline handshake attacks?"
+        opts={["Server lockout prevents guessing", "Dictionary words are tested in seconds; random complex passwords may take longer than the universe's age", "The handshake expires after 30 minutes", "Complex passwords can't be used with WPA2"]}
+        correctIdx={1}
+        explanation="Offline attacks have no rate limiting. A GPU can test millions of passwords per second. 'sunshine' is cracked instantly. A 20-character random password? Effectively uncrackable with current hardware."
+      />
+
+      <NavFooter current={14} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 15 — Automation (Wifite)
+// ============================================================
+function Mod15({ onNext, onPrev }) {
+  const [running, setRunning] = useState(false);
+  const [wStep, setWStep] = useState(-1);
+  const wSteps = [
+    {icon:'📻', label:'Enable monitor mode', tool:'airmon-ng', color:'var(--cyan)'},
+    {icon:'👁️', label:'Scan for networks (30s)', tool:'airodump-ng', color:'var(--blue)'},
+    {icon:'🎯', label:'Select target network', tool:'internal logic', color:'var(--purple)'},
+    {icon:'👥', label:'Identify connected clients', tool:'airodump-ng', color:'var(--blue)'},
+    {icon:'💥', label:'Send deauth frames', tool:'aireplay-ng', color:'var(--red)'},
+    {icon:'🤝', label:'Wait for handshake', tool:'airodump-ng', color:'var(--yellow)'},
+    {icon:'✅', label:'Handshake captured', tool:'capture complete', color:'var(--green)'},
+    {icon:'🔓', label:'Run offline crack', tool:'aircrack-ng', color:'var(--purple)'},
+    {icon:'🏁', label:'Report results', tool:'wifite', color:'var(--green)'},
+  ];
+  const timerRef = useRef(null);
+
+  function runWifite() {
+    setRunning(true);
+    setWStep(-1);
+    let i = 0;
+    timerRef.current = setInterval(() => {
+      setWStep(i++);
+      if (i >= wSteps.length) { clearInterval(timerRef.current); setRunning(false); }
+    }, 800);
+  }
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 15 — Automation</div>
+      <div className="mod-title" style={{color:'var(--green)'}}>Wifite — <span style={{color:'var(--white)'}}>Automation Engine</span></div>
+      <div className="mod-desc">Wifite doesn't do anything new — it orchestrates all the individual tools automatically. Understanding the manual steps makes the automated version transparent.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--green)'}}>🤖 Automated Attack Chain</div>
+        <div style={{marginBottom:14}}>
+          <button className="btn btn-green" onClick={runWifite} disabled={running}>
+            {running ? '⏳ RUNNING...' : '▶ SIMULATE WIFITE'}
+          </button>
+          {wStep === wSteps.length - 1 && <button className="btn btn-outline" style={{marginLeft:8}} onClick={() => setWStep(-1)}>Reset</button>}
+        </div>
+
+        {wSteps.map((s, i) => (
+          <div key={i} style={{
+            display:'flex', gap:12, alignItems:'center', padding:'10px 14px', marginBottom:6,
+            borderRadius:8, background:'var(--surface2)',
+            border:`1px solid ${wStep >= i ? s.color + '60' : 'var(--border)'}`,
+            transition:'all 0.4s'
+          }}>
+            <div style={{fontSize:20, opacity: wStep >= i ? 1 : 0.3}}>{s.icon}</div>
+            <div style={{flex:1}}>
+              <div style={{fontFamily:'var(--mono)', fontSize:12, color: wStep >= i ? 'var(--white)' : 'var(--dim)'}}>{s.label}</div>
+              <div style={{fontFamily:'var(--mono)', fontSize:10, color: wStep >= i ? s.color : 'var(--dim)', marginTop:2}}>→ {s.tool}</div>
+            </div>
+            {wStep === i && <div style={{width:8, height:8, borderRadius:'50%', background:s.color, boxShadow:`0 0 8px ${s.color}`, animation:'blink 0.5s infinite'}}/>}
+            {wStep > i && <span style={{color:'var(--green)', fontSize:12}}>✓</span>}
+          </div>
+        ))}
+      </div>
+
+      <div className="card" style={{borderColor:'rgba(251,191,36,0.2)'}}>
+        <div className="card-title" style={{color:'var(--yellow)'}}>🎓 Key Insight: Abstraction</div>
+        <div style={{fontSize:14, lineHeight:1.7, color:'rgba(232,244,255,0.8)'}}>
+          Automation tools abstract complexity but don't add capability. Every step wifite takes is something the individual tools do manually.
+          <br/><br/>
+          <strong style={{color:'var(--yellow)'}}>Understanding the manual workflow = understanding what any automation tool actually does.</strong>
+          <br/><br/>
+          <span style={{fontFamily:'var(--mono)', fontSize:12, color:'var(--dim)'}}>This is why we teach concepts, not commands. Commands change; concepts don't.</span>
+        </div>
+      </div>
+
+      <NavFooter current={15} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 16 — Defense (802.11w / PMF)
+// ============================================================
+function Mod16({ onNext, onPrev }) {
+  const [pmfEnabled, setPmfEnabled] = useState(false);
+  const [attackRun, setAttackRun] = useState(false);
+  const [result, setResult] = useState(null);
+
+  function simulateAttack() {
+    setAttackRun(true);
+    setResult(null);
+    setTimeout(() => {
+      setResult(pmfEnabled ? 'blocked' : 'success');
+    }, 1500);
+  }
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 16 — Defense</div>
+      <div className="mod-title" style={{color:'var(--green)'}}>802.11w — <span style={{color:'var(--white)'}}>Protected Management Frames</span></div>
+      <div className="mod-desc">The fix for the deauth vulnerability exists. It's called PMF (Protected Management Frames), standardized in 802.11w. Let's understand how it works.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--green)'}}>🛡️ What PMF Does</div>
+        <div className="two-col">
+          <div>
+            <div style={{marginBottom:8, fontFamily:'var(--mono)', fontSize:11, color:'var(--red)'}}>WITHOUT PMF (Legacy)</div>
+            <div style={{fontSize:13, color:'var(--dim)', lineHeight:1.7}}>
+              Management frames (deauth, disassoc) are sent in plain text with no authentication. Anyone can forge them.
+            </div>
+          </div>
+          <div>
+            <div style={{marginBottom:8, fontFamily:'var(--mono)', fontSize:11, color:'var(--green)'}}>WITH PMF (802.11w)</div>
+            <div style={{fontSize:13, color:'var(--dim)', lineHeight:1.7}}>
+              Management frames are <strong style={{color:'var(--white)'}}>cryptographically authenticated</strong> using the session keys established in the 4-way handshake. Forged frames fail the verification and are ignored.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--cyan)'}}>🔬 PMF Toggle Test</div>
+        <Toggle label={pmfEnabled ? "PMF ENABLED — 802.11w Active" : "PMF DISABLED — No Protection"} value={pmfEnabled} onChange={v => { setPmfEnabled(v); setAttackRun(false); setResult(null); }} onColor="var(--green)" />
+
+        <div style={{marginTop:14}}>
+          <button className="btn btn-red" onClick={simulateAttack} disabled={attackRun && !result}>
+            {attackRun && !result ? '⏳ Attack running...' : '💥 Launch Deauth Attack'}
+          </button>
+        </div>
+
+        {result && (
+          <div className={`infobox ${result === 'blocked' ? 'ib-green' : 'ib-red'} show`} style={{marginTop:12}}>
+            {result === 'blocked' ? (
+              <>
+                🛡️ <strong>ATTACK BLOCKED</strong><br/><br/>
+                The AP's deauthentication frame was signed with the PMK-derived keys. When the attacker sent a forged deauth, the client verified the signature — which was missing/invalid.
+                <br/><br/>
+                <span style={{fontFamily:'var(--mono)', fontSize:11, color:'var(--green)'}}>Client response: "This deauth isn't authenticated. Ignoring."</span>
+              </>
+            ) : (
+              <>
+                💥 <strong>ATTACK SUCCEEDED</strong><br/><br/>
+                Without PMF, the forged deauth was accepted unconditionally. The client disconnected and reconnected, exposing a capturable handshake.
+                <br/><br/>
+                <span style={{fontFamily:'var(--mono)', fontSize:11, color:'var(--red)'}}>Upgrade to WPA3 or enable PMF (WPA2 optional/required mode) to protect against this.</span>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--yellow)'}}>📋 PMF Support Status</div>
+        <div style={{display:'flex', flexDirection:'column', gap:6}}>
+          {[
+            {label:'WPA2 with PMF Optional', support:'partial', note:'PMF negotiated if both sides support — not enforced'},
+            {label:'WPA2 with PMF Required', support:'good', note:'Forces PMF on all clients — some older devices fail'},
+            {label:'WPA3', support:'good', note:'PMF is mandatory and cannot be disabled'},
+            {label:'WPA2 without PMF (legacy)', support:'bad', note:'Fully vulnerable to deauth attacks'},
+          ].map((item, i) => (
+            <div key={i} style={{display:'flex', alignItems:'center', gap:10, padding:'8px 14px', background:'var(--surface2)', borderRadius:6}}>
+              <span style={{fontSize:16}}>{item.support === 'good' ? '🟢' : item.support === 'partial' ? '🟡' : '🔴'}</span>
+              <div style={{flex:1}}>
+                <div style={{fontFamily:'var(--mono)', fontSize:12}}>{item.label}</div>
+                <div style={{fontSize:11, color:'var(--dim)'}}>{item.note}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <NavFooter current={16} total={17} onNext={onNext} onPrev={onPrev} />
+    </div>
+  );
+}
+
+// ============================================================
+// MODULE 17 — Final Mental Model
+// ============================================================
+function Mod17({ onComplete, onPrev }) {
+  const [built, setBuilt] = useState([]);
+  const [done, setDone] = useState(false);
+
+  const chain = [
+    {id:'discover', icon:'👁️', label:'Discover', color:'var(--cyan)'},
+    {id:'observe', icon:'📡', label:'Observe', color:'var(--blue)'},
+    {id:'trust', icon:'🤔', label:'Trust Abuse', color:'var(--yellow)'},
+    {id:'deauth', icon:'💥', label:'Deauth', color:'var(--red)'},
+    {id:'reconnect', icon:'🔄', label:'Reconnect', color:'var(--orange)'},
+    {id:'capture', icon:'🤝', label:'Capture', color:'var(--purple)'},
+    {id:'crack', icon:'🔓', label:'Crack', color:'var(--green)'},
+    {id:'report', icon:'📋', label:'Report', color:'var(--white)'},
+  ];
+
+  function selectNode(id) {
+    if (done) return;
+    const expected = chain[built.length]?.id;
+    if (id === expected) {
+      const newBuilt = [...built, id];
+      setBuilt(newBuilt);
+      toast(`✅ ${chain[built.length].label} added to chain!`, 'ok');
+      if (newBuilt.length === chain.length) { setDone(true); toast('🏆 Attack chain complete!', 'ok'); }
+    } else {
+      toast('❌ Wrong order! Build the chain in sequence.', 'err');
+    }
+  }
+
+  return (
+    <div className="module">
+      <div className="mod-tag">Module 17 — Final Assessment</div>
+      <div className="mod-title" style={{color:'var(--orange)'}}>Final <span style={{color:'var(--white)'}}>Mental Model</span></div>
+      <div className="mod-desc">Build the complete attack chain from memory. Click the nodes in the correct order.</div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--orange)'}}>🔗 Build the Attack Chain — Click in Order</div>
+        <div style={{display:'flex', flexWrap:'wrap', gap:8, marginBottom:16}}>
+          {chain.map((n, i) => {
+            const isBuilt = built.includes(n.id);
+            const isNext = chain[built.length]?.id === n.id;
+            return (
+              <div key={n.id} className={`chain-node ${isNext ? 'selected' : ''}`}
+                onClick={() => selectNode(n.id)}
+                style={{borderColor: isBuilt ? n.color : isNext ? 'rgba(255,127,63,0.5)' : 'var(--border)',
+                  background: isBuilt ? n.color + '20' : 'var(--surface2)', opacity: isBuilt ? 1 : isNext ? 0.9 : 0.5}}>
+                <div className="cn-icon">{n.icon}</div>
+                <div className="cn-label" style={{color: isBuilt ? n.color : 'var(--dim)'}}>{n.label}</div>
+              </div>
+            );
+          })}
+        </div>
+
+        {built.length > 0 && (
+          <div style={{display:'flex', flexWrap:'wrap', gap:4, alignItems:'center', padding:12, background:'var(--bg2)', borderRadius:8, border:'1px solid var(--border)'}}>
+            {built.map((id, i) => {
+              const n = chain.find(c => c.id === id);
+              return (
+                <React.Fragment key={id}>
+                  <div style={{fontFamily:'var(--mono)', fontSize:11, color:n.color, padding:'3px 8px', background:n.color+'15', borderRadius:4}}>
+                    {n.icon} {n.label}
+                  </div>
+                  {i < built.length - 1 && <span style={{color:'var(--dim)'}}>→</span>}
+                </React.Fragment>
+              );
+            })}
+          </div>
+        )}
+
+        {done && (
+          <div className="infobox ib-green show" style={{marginTop:12}}>
+            🏆 <strong>Attack chain complete!</strong> You've internalized the full mental model.
+            <br/><br/>
+            This is the complete deauthentication attack workflow: Discover networks → Observe traffic → Abuse the trust flaw → Deauth the client → Wait for reconnect → Capture the handshake → Crack offline → Report findings.
+          </div>
+        )}
+
+        {!done && built.length === 0 && (
+          <div style={{color:'var(--dim)', fontFamily:'var(--mono)', fontSize:11, marginTop:8}}>Hint: Start with what an attacker does first...</div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{color:'var(--red)'}}>⚠️ Ethics & Legal Reminder</div>
+        <div style={{fontSize:14, lineHeight:1.7, color:'rgba(232,244,255,0.7)'}}>
+          This knowledge is for <strong style={{color:'var(--white)'}}>educational purposes and authorized security testing only</strong>. Conducting Wi-Fi attacks on networks you do not own or have explicit written permission to test is:
+          <br/><br/>
+          • Illegal in most jurisdictions (Computer Fraud and Abuse Act, etc.)<br/>
+          • Grounds for criminal prosecution<br/>
+          • A violation of privacy rights
+          <br/><br/>
+          <strong style={{color:'var(--green)'}}>Legitimate use:</strong> Penetration testing on your own network, CTF competitions, authorized security assessments, and academic research with proper approvals.
+        </div>
+      </div>
+
+      <NavFooter current={17} total={17} onNext={null} onPrev={onPrev} onComplete={onComplete} />
+    </div>
+  );
+}
+
+// ============================================================
+// MAIN APP
+// ============================================================
+const MODULES = [
+  {id:1, label:'Wi-Fi Fundamentals', color:'#00ff88', comp:Mod1},
+  {id:2, label:'Protocol Thinking', color:'#fbbf24', comp:Mod2},
+  {id:3, label:'Components & Identity', color:'#00d4ff', comp:Mod3},
+  {id:4, label:'Wi-Fi Frames', color:'#a855f7', comp:Mod4},
+  {id:5, label:'Connection Lifecycle', color:'#ff7f3f', comp:Mod5},
+  {id:6, label:'Auth vs Encryption', color:'#ff4757', comp:Mod6},
+  {id:7, label:'WPA2 Handshake', color:'#a855f7', comp:Mod7},
+  {id:8, label:'The Design Flaw', color:'#ff4757', comp:Mod8},
+  {id:9, label:'Hardware Reality', color:'#fbbf24', comp:Mod9},
+  {id:10, label:'Monitor Mode', color:'#00d4ff', comp:Mod10},
+  {id:11, label:'Tool Mental Model', color:'#00ff88', comp:Mod11},
+  {id:12, label:'Deauth Attack', color:'#ff4757', comp:Mod12},
+  {id:13, label:'Full Workflow', color:'#ff7f3f', comp:Mod13},
+  {id:14, label:'Handshake Cracking', color:'#a855f7', comp:Mod14},
+  {id:15, label:'Automation (Wifite)', color:'#00ff88', comp:Mod15},
+  {id:16, label:'Defense — PMF', color:'#00ff88', comp:Mod16},
+  {id:17, label:'Final Mental Model', color:'#ff7f3f', comp:Mod17},
+];
+
+function App() {
+  const [current, setCurrent] = useState(1);
+  const [completed, setCompleted] = useState(new Set());
+  const [labDone, setLabDone] = useState(false);
+
+  function goTo(n) { setCurrent(n); document.querySelector('.main-content')?.scrollTo(0, 0); }
+  function complete(n) {
+    setCompleted(c => new Set([...c, n]));
+    if (n < 17) goTo(n + 1);
+  }
+  function prev(n) { if (n > 1) goTo(n - 1); }
+  function completeLab() { setCompleted(c => new Set([...c, 17])); setLabDone(true); }
+
+  const pct = Math.round(completed.size / 17 * 100);
+  const score = completed.size * 20;
+
+  const Comp = MODULES[current - 1].comp;
+
+  if (labDone) {
+    return (
+      <div style={{height:'100vh', display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:20, padding:40, textAlign:'center'}}>
+        <div style={{fontSize:64}}>🎓</div>
+        <div style={{fontFamily:'var(--cond)', fontSize:48, color:'var(--cyan)', textShadow:'0 0 30px rgba(0,212,255,0.5)'}}>LAB COMPLETE</div>
+        <div style={{fontFamily:'var(--mono)', color:'var(--green)', fontSize:24}}>Score: {score} / 340 pts</div>
+        <div style={{fontSize:15, color:'rgba(232,244,255,0.6)', maxWidth:500, lineHeight:1.7}}>
+          You've completed the AirLab Wi-Fi Security Simulator. You now understand Wi-Fi from radio fundamentals through to the full deauthentication attack chain and its defense.
+        </div>
+        <button className="btn btn-cyan" onClick={() => { setLabDone(false); setCurrent(1); setCompleted(new Set()); }}>↺ RESTART LAB</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-layout">
+      <nav className="sidebar">
+        <div className="sidebar-logo">
+          <div className="logo-text">AirLab</div>
+          <div className="logo-sub">Wi-Fi Security Simulator</div>
+        </div>
+        <div className="sidebar-progress">
+          <div className="prog-label"><span>PROGRESS</span><span style={{color:'var(--green)'}}>{pct}%</span></div>
+          <div className="prog-track"><div className="prog-fill" style={{width:`${pct}%`}}/></div>
+          <div className="score-row">
+            <span style={{color:'var(--dim)', fontFamily:'var(--mono)', fontSize:10}}>SCORE</span>
+            <span className="score-val">⚡ {score}</span>
+          </div>
+        </div>
+        <ul className="nav-list">
+          {MODULES.map(m => (
+            <li key={m.id} className={`nav-item ${current === m.id ? 'active' : completed.has(m.id) ? 'done' : ''}`}
+              onClick={() => goTo(m.id)}>
+              <span className="nav-dot" style={{background: current === m.id ? m.color : completed.has(m.id) ? 'var(--green)' : 'var(--border)'}}/>
+              <span className="nav-num">{String(m.id).padStart(2,'0')}</span>
+              <span>{m.label}</span>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="main-content">
+        <Comp
+          onNext={() => complete(current)}
+          onPrev={() => prev(current)}
+          onComplete={completeLab}
+        />
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
